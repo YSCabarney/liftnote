@@ -161,7 +161,7 @@ body.v-log #weeks,body.v-log .weektabs,body.v-log .intro,body.v-profile #weeks,b
 .msg{font:500 12px/1.4 'IBM Plex Mono',monospace;color:var(--accent);min-height:1em;margin:8px 0 0}
 /* forms */
 form label.f,.f{display:block;font:600 10.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
-input[type=text],input[type=number],textarea.in{font:500 16px 'IBM Plex Mono',monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;padding:10px 11px;width:100%}
+input[type=text],input[type=number],input[type=date],textarea.in{font:500 16px 'IBM Plex Mono',monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;padding:10px 11px;width:100%}
 textarea.in{font-family:'Barlow',sans-serif;min-height:80px}
 textarea.code{font:12px/1.4 'IBM Plex Mono',monospace;word-break:break-all;min-height:90px}
 input:focus,textarea.in:focus{outline:none;border-color:var(--accent-bg)}
@@ -620,7 +620,7 @@ function logDay(di){
 }
 
 /* ================= setup codes ================= */
-const CFG=['name','age','hFt','hIn','hCm','wt','units','goal','level','equip','days','minutes','limits','coach','acts'];
+const CFG=['name','age','hFt','hIn','hCm','wt','units','goal','level','equip','days','minutes','limits','coach','acts','start'];
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,'');
 const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
 function codeFor(p){const o={v:1};CFG.forEach(k=>o[k]=p[k]);return enc(o)}
@@ -646,9 +646,10 @@ function render(){
   if(!app){$('#weektabs').innerHTML='';$('#tag2').textContent='Workouts that read your notes';
     m.innerHTML=pendingSetup?vLanding():(!p&&!mode)?vWelcome():vForm();if(mode)syncUnits();return}
   const g=GOALS.find(x=>x[0]===p.goal);
+  PD=planDates(p);
   const lb=p.lastBackup?new Date(p.lastBackup):null;
   $('#sync').innerHTML='<span class="dot"></span>saved on this phone · '+(lb?'last backup '+lb.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'no backup yet');
-  $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days} on / 1 off · cycle ${p.week}`;
+  $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days} on / 1 off · cycle ${p.week}${cycleRange(p)?' · '+cycleRange(p):''}`;
   if(curWeek==null||curWeek>p.week)curWeek=p.week;
   renderTabs(p);
   m.innerHTML=vIntro(p)+`<main id="weeks">${vWeek(p,curWeek)}</main>`+`<section class="panel" id="logPanel">${view==='log'?vLog(p):''}</section>`+
@@ -707,7 +708,7 @@ function cardAct(p,k,di,isNext){
   const prev=describeParse(parseNotes(d.note,[])).filter(x=>!x.startsWith('drop one set'));
   const big=d.effort==='hard'||(d.effort==='moderate'&&num(d.min)>=45)||parseNotes(d.note,[]).hard;
   if(big)prev.push('take one set off each exercise on the next lifting day');
-  return `<article class="day${isNext?' today':''}">${head(k==='x'?'Extra':'Day '+(di+1),k==='x'?'any day':isNext?'next up':'up later',title,'Cardio','20–45 min')}
+  return `<article class="day${isNext?' today':''}">${head(k==='x'?'Extra':'Day '+(di+1),k==='x'?'any day':whenFor(di,isNext),title,'Cardio','20–45 min')}
   <div class="db"><p class="warm">${k==='x'?'Did something extra today? Log it so the next lifting day knows.':'Your pick — '+esc((p.acts||[]).map(x=>ACTN[x].toLowerCase()).join(' or '))+'. Keep most of these easy enough to talk through. A hard one is fine; it just trims the next lifting day.'}</p>
   ${k==='x'?'':pendBox(p,isNext)}
   <div class="actf"><span class="k">Activity</span><div class="fr">${(p.acts||[]).map(a=>`<button class="feel${d.type===a?' on':''}" type="button" data-a="actPick" data-k="${k}" data-f="type" data-v="${a}">${esc(ACTN[a])}</button>`).join('')}</div></div>
@@ -720,10 +721,20 @@ function cardAct(p,k,di,isNext){
   ${k==='x'?'<button class="btn dayarch" type="button" data-a="xOpen">Cancel</button>':''}</div></article>`;
 }
 function cardRest(p,di,isNext){
-  return `<article class="day${isNext?' today':''}">${head('Day '+(di+1),isNext?'next up':'up later','Day off','Recover','—')}
+  return `<article class="day${isNext?' today':''}">${head('Day '+(di+1),whenFor(di,isNext),'Day off','Recover','—')}
   <div class="db"><p class="warm" style="padding-bottom:0">Full rest. A walk or some stretching is fine. Sleep and food are the training today. Tomorrow the next cycle starts.</p>
   ${isNext?'<button class="btn big logbtn" type="button" data-a="logRest" data-di="'+di+'">Day off done</button>':''}</div></article>`;
 }
+const addDays=(iso,n)=>{const [y,m,d]=iso.split('-').map(Number),t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+let PD={};
+function planDates(p){
+  const logs=weekLogs(p,p.week).filter(l=>!l.extra),all=(p.log||[]).filter(l=>!l.extra).sort((a,b)=>a.ts-b.ts),last=all[all.length-1];
+  let d=last?addDays(last.date,1):(p.start||today());if(d<today())d=today();
+  const out={};p.program.days.forEach((_,di)=>{if(!logs.some(l=>l.di===di)){out[di]=d;d=addDays(d,1)}});return out;
+}
+function whenFor(di,isNext,extra){const d=PD[di];if(!d)return '';return fmtD(d,true)+(d===today()?' · today':isNext?' · next up':'')+(extra||'')}
+function cycleRange(p){const logs=weekLogs(p,p.week).filter(l=>!l.extra).map(l=>l.date),pl=Object.values(PD),all=[...logs,...pl].sort();
+  if(!all.length)return '';const a=all[0],b=all[all.length-1];return a===b?fmtD(a):fmtD(a)+'–'+(a.slice(0,7)===b.slice(0,7)?String(+b.slice(8)):fmtD(b))}
 function head(n,when,type,tag,mins){
   return `<div class="dh"><span class="d-n">${esc(n)}</span><span class="d-when">${esc(when)}</span><span class="d-type">${esc(type)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="d-mins">${esc(mins)}</span></div>`;
 }
@@ -732,7 +743,7 @@ function cardLive(p,di,isNext){
   const pend=pendBox(p,isNext)+(isNext&&d.ex.some(x=>EXM[x.id].kind==='w'&&x.load==='')?`<div class="ss"><span class="sslab">Know your weights?</span><p>Add what you can lift once and every card fills in. <button class="btn" type="button" data-a="goWeights" style="margin-top:6px">Weights &amp; rest</button></p></div>`:'');
   const rows=d.ex.map((x,ei)=>exRow(p,d,di,x,ei,false)).join('');
   const prev=describeParse(parseNotes(d.note,d.ex));
-  return `<article class="day${isNext?' today':''}" data-di="${di}">${head('Day '+(di+1),isNext?(started?'in progress':'next up'):'up later',d.name,dayTag(d),'≈ '+p.minutes+' min')}
+  return `<article class="day${isNext?' today':''}" data-di="${di}">${head('Day '+(di+1),whenFor(di,isNext&&!started,isNext&&started?' · in progress':''),d.name,dayTag(d),'≈ '+p.minutes+' min')}
   <div class="db"><p class="warm">${esc(WARM[d.t]+SHORT)}</p>${pend}${rows}
   <textarea class="note" data-note="${di}" placeholder="Notes — how it felt, what hurt, what you changed">${esc(d.note)}</textarea>
   <ul class="preview" id="pv${di}">${prev.length?'<li><b>Next time I’ll:</b></li>'+prev.map(x=>`<li>${esc(x)}</li>`).join(''):''}</ul>
@@ -779,7 +790,7 @@ function vProfile(p){
   return `<div class="logcard"><h3>${esc(p.name)}</h3><dl class="kv">
    <dt>Age</dt><dd>${esc(p.age||'—')}</dd><dt>Height</dt><dd>${esc(ht)}</dd><dt>Weight</dt><dd>${p.wt?esc(p.wt)+' '+unit(p):'—'}</dd>
    <dt>Goal</dt><dd>${esc((GOALS.find(x=>x[0]===p.goal)||[,''])[1])}</dd><dt>Level</dt><dd>${esc((LEVELS.find(x=>x[0]===p.level)||[,''])[1])}</dd>
-   <dt>Gear</dt><dd>${esc(['Bodyweight',...p.equip.map(q=>EQUIP.find(x=>x[0]===q)[1])].join(', '))}</dd><dt>Schedule</dt><dd>${p.days} on · 1 off · ${p.minutes} min lifts</dd><dt>Also does</dt><dd>${esc((p.acts||[]).map(k=>ACTN[k]).join(', ')||'—')}</dd></dl>
+   <dt>Gear</dt><dd>${esc(['Bodyweight',...p.equip.map(q=>EQUIP.find(x=>x[0]===q)[1])].join(', '))}</dd><dt>Day 1</dt><dd>${p.start?esc(fmtD(p.start,true)):'—'}</dd><dt>Schedule</dt><dd>${p.days} on · 1 off · ${p.minutes} min lifts</dd><dt>Also does</dt><dd>${esc((p.acts||[]).map(k=>ACTN[k]).join(', ')||'—')}</dd></dl>
    <div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="edit">Edit profile</button></div></div>
   ${(p.limits||[]).length||(p.avoidEx||[]).length?`<div class="logcard"><h3>Going easy on</h3>
    ${(p.limits||[]).map(j=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(JOINTS.find(x=>x[0]===j)[1])}${p.limitLog&&p.limitLog[j]?` <span class="u">since ${fmtD(p.limitLog[j])}</span>`:''}</span><button class="btn" style="flex:none" type="button" data-a="unlimit" data-j="${j}">Feels fine now</button></div>`).join('')}
@@ -864,6 +875,8 @@ function vForm(){
   <div id="hcmw" hidden><label class="f" for="f-hcm">Height cm</label><input type="number" id="f-hcm" name="hCm" inputmode="numeric" value="${esc(p.hCm||'')}"></div>
   <div><label class="f" for="f-wt">Weight</label><input type="number" id="f-wt" name="wt" inputmode="decimal" value="${esc(p.wt||'')}"></div></div>
   <p class="hint">Height and weight are optional and just kept on the profile — the plan runs off goals, gear and experience.</p>
+  <label class="f" for="f-start">Day 1 — first workout</label><input type="date" id="f-start" name="start" value="${esc(p.start||addDays(today(),1))}">
+  <p class="hint">Dates on the cards count forward from here, one card per day. Skip a day and they slide.</p>
   <span class="f">Main goal</span>${chipGroup('goal',GOALS,p.goal)}
   <span class="f">Experience</span>${chipGroup('level',LEVELS,p.level)}
   <span class="f">Equipment (bodyweight always counts)</span>${chipGroup('equip',EQUIP,p.equip,'checkbox')}
@@ -929,7 +942,7 @@ const act={
   chk:b=>{const d=ensureActive(+b.dataset.di),x=d.ex[+b.dataset.ei],si=+b.dataset.si;x.chk[si]=!x.chk[si];save();
     b.classList.toggle('done',x.chk[si]);b.setAttribute('aria-pressed',x.chk[si]);
     if(x.chk[si]&&!d.ex.every(y=>y.chk.every(Boolean)))startTimer(x.rest);
-    const w=b.closest('.day').querySelector('.d-when');if(w&&w.textContent==='next up')w.textContent='in progress'},
+    const w=b.closest('.day').querySelector('.d-when');if(w&&!/in progress/.test(w.textContent))w.textContent=w.textContent.replace(' · next up','')+' · in progress'},
   fb:b=>{const d=ensureActive(+b.dataset.di),x=d.ex[+b.dataset.ei];x.fb=x.fb===b.dataset.v?null:b.dataset.v;save();
     b.parentElement.querySelectorAll('.feel').forEach(f=>f.classList.toggle('on',x.fb===f.dataset.v))},
   rest:b=>startTimer(+b.dataset.s),
@@ -1000,7 +1013,7 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();
   const fd=new FormData(e.target),o={};
-  ['name','age','hFt','hIn','hCm','wt','units','goal','level','days','minutes','coach'].forEach(k=>o[k]=(fd.get(k)||'').toString().trim());
+  ['name','age','hFt','hIn','hCm','wt','units','goal','level','days','minutes','coach','start'].forEach(k=>o[k]=(fd.get(k)||'').toString().trim());
   o.equip=fd.getAll('equip');o.limits=fd.getAll('limits');o.acts=fd.getAll('acts');o.days=+o.days;o.minutes=+o.minutes;if(!o.name)return;
   if(mode==='edit'){const p=P();Object.assign(p,o);p.program=buildProgram(p,p.program);p.active={};p.actDraft={};view='profile'}
   else{makeProfile(o);view='plan';curWeek=null}

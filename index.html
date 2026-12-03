@@ -121,6 +121,15 @@ padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;align-it
 .timerbar[hidden]{display:none}
 .ttime{font:500 32px/1 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;min-width:96px}
 .timerbar.done .ttime{color:var(--accent)}
+.timerbar.ring{background:var(--accent-bg);border-top-color:transparent}
+.timerbar.ring .ttime,.timerbar.ring .tlab{color:var(--accent-ink)}
+.timerbar.ring .btn{background:var(--ink);color:var(--bg);border-color:transparent}
+.tlab{font:600 10px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.tctl .btn.snd{min-width:0}
+@media (prefers-reduced-motion:no-preference){.timerbar.ring{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{filter:brightness(1.08)}}}
+.wr{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.wr:first-of-type{border-top:0}.wr .nm{font-size:14px;font-weight:600}.wr .nm small{display:block;font-weight:400;color:var(--faint);font-size:11px}
+.wr input,.wr select{width:100%;padding:8px;font-size:16px}.wh{font:600 9.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 .tctl{display:flex;gap:6px;margin-left:auto}
 /* log + profile panels */
 .panel{display:none}
@@ -178,13 +187,8 @@ font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transfor
   <div id="main"></div>
 </div>
 <div class="timerbar" id="timerbar" hidden aria-live="polite">
-  <div class="ttime" id="ttime">0:00</div>
-  <div class="tctl">
-    <button class="btn" type="button" data-a="tMinus">&minus;15</button>
-    <button class="btn" type="button" data-a="tPlus">+15</button>
-    <button class="btn" type="button" data-a="tPause" id="tpause">Pause</button>
-    <button class="btn" type="button" data-a="tStop">Stop</button>
-  </div>
+  <div><div class="tlab" id="tlab">Rest</div><div class="ttime" id="ttime">0:00</div></div>
+  <div class="tctl" id="tctl"></div>
 </div>
 <script>
 {
@@ -350,6 +354,7 @@ function rxFor(p,slot){
   if(e.kind==='t'){reps=e.base||30;rest=Math.min(rest,45)}
   const st=(p.st||{})[e.id]||{};
   reps=Math.max(e.kind==='t'?10:3,reps+(st.adj||0));
+  if(st.rest)rest=+st.rest;
   return {sets,reps,rest,load:st.w??''};
 }
 function incFor(p,e){const kg=p.units==='kg',lo=LOWER.has(e.pat);if(isTeen(p))return kg?(lo?2.5:2):5;return kg?(lo?5:2.5):(lo?10:5)}
@@ -531,7 +536,7 @@ function vIntro(p){
     `~${p.minutes} min lifts`,(p.acts||[]).length?'also: '+p.acts.map(k=>ACTN[k].toLowerCase()).join(', '):'',(p.limits||[]).length?'easy on: '+p.limits.map(j=>JN[j]).join(', '):''].filter(Boolean);
   return `<div class="intro"><p class="profile">${esc(bits.join(' · '))}</p>
   ${p.coach?`<div class="coach"><b>Coach note</b>${esc(p.coach)}</div>`:''}
-  <p class="legend">Tap a set number when it's done (the rest clock starts) &nbsp;|&nbsp; tap the reps or load to change them &nbsp;|&nbsp; ▶ restarts the rest clock &nbsp;|&nbsp; Easy / OK / Hard / Hurt tells the plan how it went &nbsp;|&nbsp; write a note and tap <b>Log workout</b> — the next workout changes to match &nbsp;|&nbsp; runs and kickboxing get logged right on their card</p></div>`;
+  <p class="legend">Tap a set number when it's done (the rest clock starts) &nbsp;|&nbsp; tap the reps or load to change them &nbsp;|&nbsp; ▶ restarts the rest clock — when it hits zero the alarm rings until you tap <b>Stop alarm</b> &nbsp;|&nbsp; set weights and rest times in <b>Profile → Weights &amp; rest</b> &nbsp;|&nbsp; Easy / OK / Hard / Hurt tells the plan how it went &nbsp;|&nbsp; write a note and tap <b>Log workout</b> — the next workout changes to match &nbsp;|&nbsp; runs and kickboxing get logged right on their card</p></div>`;
 }
 function vWeek(p,w){
   const cur=w===p.week,logs=weekLogs(p,w).sort((a,b)=>a.ts-b.ts);
@@ -576,7 +581,7 @@ function head(n,when,type,tag,mins){
 }
 function cardLive(p,di,isNext){
   const d=dayInst(p,di),started=!!(p.active||{})[di];
-  const pend=pendBox(p,isNext);
+  const pend=pendBox(p,isNext)+(isNext&&d.ex.some(x=>EXM[x.id].kind==='w'&&x.load==='')?`<div class="ss"><span class="sslab">Know your weights?</span><p>Add what you can lift once and every card fills in. <button class="btn" type="button" data-a="goWeights" style="margin-top:6px">Weights &amp; rest</button></p></div>`:'');
   const rows=d.ex.map((x,ei)=>exRow(p,d,di,x,ei,false)).join('');
   const prev=describeParse(parseNotes(d.note,d.ex));
   return `<article class="day${isNext?' today':''}" data-di="${di}">${head('Day '+(di+1),isNext?(started?'in progress':'next up'):'up later',d.name,dayTag(d),'≈ '+p.minutes+' min')}
@@ -631,6 +636,11 @@ function vProfile(p){
   ${(p.limits||[]).length||(p.avoidEx||[]).length?`<div class="logcard"><h3>Going easy on</h3>
    ${(p.limits||[]).map(j=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(JOINTS.find(x=>x[0]===j)[1])}${p.limitLog&&p.limitLog[j]?` <span class="u">since ${fmtD(p.limitLog[j])}</span>`:''}</span><button class="btn" style="flex:none" type="button" data-a="unlimit" data-j="${j}">Feels fine now</button></div>`).join('')}
    ${(p.avoidEx||[]).map(id=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(EXM[id].name)} <span class="u">removed</span></span><button class="btn" style="flex:none" type="button" data-a="unavoid" data-id="${id}">Bring back</button></div>`).join('')}</div>`:''}
+  <div class="logcard" id="wcard"><h3>Weights &amp; rest</h3><p class="legend" style="margin:0 0 8px">What ${esc(p.name)} can lift for the listed reps, and how long to rest between sets. Blank weights are fine — fill them in after the first workout. The weights go up on their own as workouts get logged.</p>
+   <div class="wr" style="padding-top:0"><span></span><span class="wh">Weight (${unit(p)})</span><span class="wh">Rest</span></div>
+   ${planEx(p).map(({e,s})=>{const rx=rxFor(p,s);return `<div class="wr"><span class="nm">${esc(e.name)}<small>${esc(rx.sets+' × '+rx.reps+(e.kind==='t'?' sec':''))}</small></span>
+    ${e.kind==='w'?`<input type="number" inputmode="decimal" data-stw="${e.id}" value="${esc(rx.load)}" placeholder="${unit(p)}" aria-label="${esc(e.name)} weight">`:'<span class="u" style="text-align:center">body</span>'}
+    <select data-strest="${e.id}" aria-label="${esc(e.name)} rest">${[30,45,60,75,90,120,150,180,240].map(v=>`<option value="${v}"${v===rx.rest?' selected':''}>${fmtRest(v)}</option>`).join('')}${[30,45,60,75,90,120,150,180,240].includes(rx.rest)?'':`<option value="${rx.rest}" selected>${fmtRest(rx.rest)}</option>`}</select></div>`}).join('')}</div>
   <div class="logcard"><h3>Share setup</h3><p class="legend" style="margin:0 0 10px">Text this to ${esc(p.name)}. It opens in Safari and walks them through adding LiftNote to the Home Screen and loading this profile. Settings only — no history.</p>
    <div class="row"><button class="btn go" type="button" data-a="share">Share link</button><button class="btn" type="button" data-a="copyLink">Copy link</button></div><p class="msg" id="shareMsg"></p></div>
   <div class="logcard"><h3>Profiles on this phone</h3>
@@ -641,6 +651,7 @@ function vProfile(p){
   <div class="row" style="margin-top:14px"><button class="btn${armed==='rebuild'?' danger':''}" type="button" data-a="rebuild">${armed==='rebuild'?'Rebuild — sure?':'Pick fresh exercises'}</button>
    <button class="btn${armed==='del'?' danger':''}" type="button" data-a="delProfile">${armed==='del'?'Delete — sure?':'Delete profile'}</button></div>`;
 }
+function planEx(p){const out=[],seen=new Set();p.program.days.forEach(d=>(d.slots||[]).forEach(s=>{if(!seen.has(s.ex)){seen.add(s.ex);out.push({e:EXM[s.ex],s})}}));return out}
 function vFoot(p){
   const names=p.program.days.map(d=>d.name).join(' → ');
   const lb=unit(p),teen=isTeen(p);
@@ -716,14 +727,31 @@ function syncUnits(){const f=$('#pf');if(!f)return;const kg=f.querySelector('[na
   $('#f-hft').parentElement.hidden=kg;$('#f-hin').parentElement.hidden=kg;$('#hcmw').hidden=!kg}
 
 /* ================= timer ================= */
-const T={end:0,rem:0,paused:false,tick:null};let AC=null;
-function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()}
-function blip(f,d){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime;
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02)}
+const T={end:0,rem:0,last:0,state:'idle',tick:null,ring:null,ringStart:0};let AC=null;
+const soundOn=()=>S.sound!==false;
+function audio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()}
+function blip(f,d){if(!AC||!soundOn())return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02)}
 const tfmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-function paint(){$('#ttime').textContent=tfmt(T.paused?T.rem:(T.end-Date.now())/1000)}
-function loop(){const r=(T.end-Date.now())/1000;if(r<=0){clearInterval(T.tick);T.tick=null;$('#timerbar').classList.add('done');blip(880,.16);setTimeout(()=>blip(880,.16),190)}T.rem=Math.max(0,r);paint()}
-function startTimer(s){if(!s)return;audio();clearInterval(T.tick);const tb=$('#timerbar');tb.hidden=false;tb.classList.remove('done');T.paused=false;$('#tpause').textContent='Pause';T.end=Date.now()+s*1000;paint();T.tick=setInterval(loop,200)}
+function paint(){$('#ttime').textContent=T.state==='running'?tfmt((T.end-Date.now())/1000):T.state==='paused'?tfmt(T.rem):T.state==='ring'?'0:00':tfmt(T.last)}
+function ctl(){
+  const tb=$('#timerbar'),snd=`<button class="btn snd" type="button" data-a="tSound" aria-pressed="${soundOn()}">Sound ${soundOn()?'on':'off'}</button>`;
+  tb.classList.toggle('ring',T.state==='ring');tb.classList.toggle('done',T.state==='idle');
+  $('#tlab').textContent=T.state==='ring'?'Rest is up — next set':T.state==='idle'?'Rest done':T.state==='paused'?'Paused':'Rest';
+  $('#tctl').innerHTML=T.state==='ring'?`<button class="btn" type="button" data-a="tStopAlarm" style="min-height:46px;padding:0 18px">Stop alarm</button>`:
+    T.state==='idle'?`${snd}<button class="btn go" type="button" data-a="tReset">Reset ${tfmt(T.last)}</button><button class="btn" type="button" data-a="tStop">Close</button>`:
+    `${snd}<button class="btn" type="button" data-a="tMinus">&minus;15</button><button class="btn" type="button" data-a="tPlus">+15</button><button class="btn" type="button" data-a="tPause">${T.state==='paused'?'Resume':'Pause'}</button><button class="btn" type="button" data-a="tStop">Stop</button>`;
+  paint();
+}
+function ringOn(){T.state='ring';clearInterval(T.tick);T.tick=null;T.ringStart=Date.now();ctl();
+  const pat=()=>{if(Date.now()-T.ringStart>60000){ringOff();return}blip(988,.12);setTimeout(()=>blip(988,.12),180);setTimeout(()=>blip(1319,.2),360)};
+  pat();clearInterval(T.ring);T.ring=setInterval(pat,1100)}
+function ringOff(){clearInterval(T.ring);T.ring=null;T.state='idle';ctl()}
+function loop(){if((T.end-Date.now())/1000<=0)ringOn();else paint()}
+function startTimer(s){if(!s)return;audio();clearInterval(T.tick);clearInterval(T.ring);T.last=s;T.state='running';T.end=Date.now()+s*1000;
+  $('#timerbar').hidden=false;ctl();T.tick=setInterval(loop,200)}
+function closeTimer(){clearInterval(T.tick);clearInterval(T.ring);T.tick=T.ring=null;T.state='off';$('#timerbar').hidden=true}
 
 /* ================= actions ================= */
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
@@ -751,13 +779,16 @@ const act={
   swap:b=>{swapKey=swapKey===b.dataset.k?null:b.dataset.k;render()},
   log:b=>{const di=+b.dataset.di,d=dayInst(P(),di);
     if(!d.ex.some(x=>x.chk.some(Boolean))&&!d.note.trim()&&armed!=='log'+di){armed='log'+di;b.textContent='No sets ticked — log anyway?';b.classList.add('danger');return}
-    disarm();clearInterval(T.tick);$('#timerbar').hidden=true;logDay(di);curWeek=P().week;render();
+    disarm();closeTimer();logDay(di);curWeek=P().week;render();
     const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({behavior:'smooth',block:'start'})},
-  tMinus:()=>{if(T.paused)T.rem=Math.max(0,T.rem-15);else T.end-=15000;paint()},
-  tPlus:()=>{if(T.paused)T.rem+=15;else T.end+=15000;$('#timerbar').classList.remove('done');paint();if(!T.paused&&!T.tick)T.tick=setInterval(loop,200)},
-  tPause:b=>{if(T.paused){T.end=Date.now()+T.rem*1000;T.paused=false;b.textContent='Pause';clearInterval(T.tick);T.tick=setInterval(loop,200)}
-    else{T.rem=(T.end-Date.now())/1000;T.paused=true;b.textContent='Resume';clearInterval(T.tick);T.tick=null;paint()}},
-  tStop:()=>{clearInterval(T.tick);T.tick=null;T.paused=false;$('#timerbar').hidden=true},
+  tMinus:()=>{if(T.state==='paused')T.rem=Math.max(0,T.rem-15);else T.end-=15000;paint()},
+  tPlus:()=>{if(T.state==='paused')T.rem+=15;else T.end+=15000;paint()},
+  tPause:()=>{if(T.state==='paused'){T.end=Date.now()+T.rem*1000;T.state='running';T.tick=setInterval(loop,200)}else{T.rem=(T.end-Date.now())/1000;T.state='paused';clearInterval(T.tick);T.tick=null}ctl()},
+  tStop:()=>closeTimer(),
+  tStopAlarm:()=>ringOff(),
+  tReset:()=>startTimer(T.last),
+  tSound:()=>{S.sound=!soundOn();save();ctl()},
+  goWeights:()=>{view='profile';render();const c=$('#wcard');if(c)c.scrollIntoView({block:'start'})},
   new:()=>{mode='new';render();scrollTo(0,0)},
   edit:()=>{mode='edit';render();scrollTo(0,0)},
   cancelForm:()=>{mode=null;render()},
@@ -782,6 +813,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   act[a]&&act[a](b,e)});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset&&t.dataset.f){const d=ensureActive(+t.dataset.di);d.ex[+t.dataset.ei][t.dataset.f]=t.textContent.trim();save();return}
+  if(t.dataset&&t.dataset.stw){const p=P(),id=t.dataset.stw;p.st=p.st||{};(p.st[id]=p.st[id]||{}).w=t.value.trim();
+    Object.values(p.active||{}).forEach(d=>d.ex.forEach(x=>{if(x.id===id&&!x.chk.some(Boolean))x.load=t.value.trim()}));save();return}
   if(t.dataset&&t.dataset.actk){const k=t.dataset.actk,d=draft(P(),k);d[t.dataset.actf]=t.value;save();
     if(t.dataset.actf!=='dist'){const L=describeParse(parseNotes(d.note,[])).filter(x=>!x.startsWith('drop one set'));
       if(d.effort==='hard'||(d.effort==='moderate'&&num(d.min)>=45)||parseNotes(d.note,[]).hard)L.push('take one set off each exercise on the next lifting day');
@@ -790,6 +823,8 @@ document.addEventListener('input',e=>{const t=e.target;
     const L=describeParse(parseNotes(d.note,d.ex));$('#pv'+di).innerHTML=L.length?'<li><b>Next time I’ll:</b></li>'+L.map(x=>`<li>${esc(x)}</li>`).join(''):''}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.name==='units')syncUnits();
+  if(t.dataset&&t.dataset.strest){const p=P(),id=t.dataset.strest,v=+t.value;p.st=p.st||{};(p.st[id]=p.st[id]||{}).rest=v;
+    Object.values(p.active||{}).forEach(d=>d.ex.forEach(x=>{if(x.id===id)x.rest=v}));save()}
   if(t.dataset&&t.dataset.swap){if(!t.value)return;const [di,ei]=t.dataset.swap.split('.').map(Number),p=P(),d=ensureActive(di),x=d.ex[ei],nid=t.value;
     const sl=p.program.days[di].slots.find(s=>s.ex===x.id);if(sl)sl.ex=nid;
     const rx=rxFor(p,{pat:x.pat,ex:nid});Object.assign(x,{id:nid,target:rx.reps,reps:rx.reps,load:rx.load,rest:rx.rest,chk:Array(x.sets).fill(false),fb:null});

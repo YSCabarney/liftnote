@@ -63,7 +63,7 @@ border:1px solid var(--line-strong);border-radius:8px;padding:0 12px;min-height:
 [contenteditable]:empty::before{content:attr(data-ph);color:var(--faint)}
 .ce{border-bottom:1px dashed var(--line-strong)}
 /* day cards */
-.day{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
+.day{scroll-margin-top:var(--hdr,170px);background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
 .day.today{border-color:var(--accent-bg);box-shadow:0 0 0 1px var(--accent-bg),var(--shadow)}
 .dh{display:flex;align-items:baseline;gap:8px 10px;flex-wrap:wrap;padding:13px 15px;border-bottom:1px solid var(--line)}
 .day.today .dh{background:var(--surface-2)}
@@ -104,6 +104,8 @@ select{font:500 16px 'Barlow',sans-serif;color:var(--ink);background:var(--surfa
 .note{width:100%;margin-top:14px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;font-size:16px;color:var(--ink);resize:vertical;min-height:64px}
 .note:focus{outline:none;border-color:var(--accent-bg)}
 .note::placeholder{color:var(--faint)}
+.actf{margin:10px 0}.actf .k{display:block;margin-bottom:6px}.fr{display:flex;flex-wrap:wrap;gap:6px}.actf .feel{height:36px;padding:0 13px}
+.actrow{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}.actrow .mi input{width:110px;margin-top:3px}
 .preview{font-size:13px;color:var(--muted);margin:6px 0 0}
 .preview li{margin:2px 0}
 .logbtn{margin-top:12px}
@@ -274,8 +276,10 @@ const PATN={squat:'Squat',hinge:'Hinge',lunge:'Lunge',hpush:'Push',vpush:'Press'
 const RX={strength:{m:[4,6,120],a:[3,10,75]},muscle:{m:[3,10,90],a:[3,12,60]},athletic:{m:[3,6,120],a:[3,10,60]},endurance:{m:[3,12,45],a:[3,15,30]},general:{m:[3,10,75],a:[3,12,60]}};
 const TPL={FA:['squat','hpush','hpull','hinge','core','vpush','bi'],FB:['hinge','vpush','vpull','lunge','core','hpush','tri'],FC:['lunge','hpush','vpull','squat','core','hpull','calf'],
 U:['hpush','hpull','vpush','vpull','core','bi','tri'],L:['squat','hinge','lunge','core','calf'],PU:['hpush','vpush','tri','core','hpush'],PL:['vpull','hpull','hinge','bi','core'],LG:['squat','lunge','hinge','calf','core']};
-const SPLIT={2:[['Full body A','FA',0],['Full body B','FB',0]],3:[['Full body A','FA',0],['Full body B','FB',0],['Full body C','FC',0]],
-4:[['Upper A','U',0],['Lower A','L',0],['Upper B','U',1],['Lower B','L',1]],5:[['Upper','U',0],['Lower','L',0],['Push','PU',1],['Pull','PL',1],['Legs','LG',1]]};
+const LIFTS={2:[['Full body A','FA',0],['Full body B','FB',0]],3:[['Upper','U',0],['Lower','L',0],['Full body','FB',0]],4:[['Upper A','U',0],['Lower A','L',0],['Upper B','U',1],['Lower B','L',1]]};
+const ACTS=[['run','Running'],['kick','Kickboxing'],['bike','Cycling'],['swim','Swimming'],['sport','Sports practice']];
+const ACTN=Object.fromEntries(ACTS);
+function actTitle(p){const a=(p.acts||[]).map(k=>ACTN[k]);return a.length===1?a[0]:a.length===2?a[0]+' or '+a[1].toLowerCase():'Cardio day'}
 const SLOTS={20:4,30:5,45:6,60:7},MINS=[20,30,45,60];
 const WARM={U:'5 min — arm circles, band pull-aparts or wall slides, 10 easy push-ups, then a light warm-up set of the first lift.',
 L:'5 min — march or jog in place 2 min, leg swings, 10 bodyweight squats, then a light warm-up set of the first lift.',
@@ -314,22 +318,27 @@ function pick(p,pat,v,used){
   return c.length?c[v%c.length]:null;
 }
 function buildProgram(p,old){
-  return {days:(SPLIT[p.days]||SPLIT[3]).map(([name,t,v],di)=>{
+  const on=+p.days>=4?4:3,acts=(p.acts||[]).length>0,n=acts?on-1:on;
+  const days=LIFTS[n].map(([name,t,v])=>{
     let pats=[...TPL[t]];
     if(p.goal==='athletic'&&/F|L/.test(t))pats.unshift('power');
-    if(p.goal==='endurance')pats.splice(4,0,'cond');
+    if(p.goal==='endurance'&&!acts)pats.splice(4,0,'cond');
     pats=pats.slice(0,SLOTS[p.minutes]||6);
+    const od=old&&old.days.find(d=>d.name===name&&d.slots);
     const used=new Set(),count={},slots=[];
     pats.forEach((pat,si)=>{
       count[pat]=(count[pat]||0)+1;
-      const o=old&&old.days[di]&&old.days[di].slots[si];
+      const o=od&&od.slots[si];
       let e=null;
       if(o&&o.pat===pat&&EXM[o.ex]&&cands(p,EXM[o.ex].pat).some(c=>c.id===o.ex)&&!used.has(o.ex))e=EXM[o.ex];
       if(!e)e=pick(p,pat,v+count[pat]-1,used);
       if(e){used.add(e.id);slots.push({pat,ex:e.id})}
     });
-    return {name,t:t[0]==='F'?'F':(t==='L'||t==='LG'?'L':'U'),slots};
-  })};
+    return {kind:'lift',name,t:t[0]==='F'?'F':(t==='L'?'L':'U'),slots};
+  });
+  if(acts)days.splice(n===2?1:2,0,{kind:'act',name:actTitle(p)});
+  days.push({kind:'rest',name:'Day off'});
+  return {days};
 }
 function rxFor(p,slot){
   const r=RX[p.goal]||RX.general,isM=MAIN.has(slot.pat),e=EXM[slot.ex];
@@ -352,6 +361,32 @@ function freshDay(p,di){
 const dayInst=(p,di)=>(p.active||{})[di]||freshDay(p,di);
 function ensureActive(di){const p=P();p.active=p.active||{};if(!p.active[di])p.active[di]=freshDay(p,di);return p.active[di]}
 const weekLogs=(p,w)=>(p.log||[]).filter(l=>l.wk===w);
+function rollover(p){if(weekLogs(p,p.week).filter(l=>!l.extra).length>=p.program.days.length)p.week++}
+function rebuildDiff(p,oldProg,msgs,keepDi){
+  p.program=buildProgram(p,oldProg);
+  p.program.days.forEach(dy=>{if(!dy.slots)return;const od=oldProg.days.find(x=>x.name===dy.name&&x.slots);if(!od)return;
+    const gone=od.slots.filter(x=>!dy.slots.some(y=>y.ex===x.ex)).map(x=>EXM[x.ex].name),added=dy.slots.filter(y=>!od.slots.some(x=>x.ex===y.ex)).map(y=>EXM[y.ex].name);
+    gone.forEach((g,k)=>msgs.push({t:`${dy.name}: ${g} → ${added[k]||'dropped'}`}))});
+  for(const k of Object.keys(p.active||{}))if(+k!==keepDi&&!p.active[k].ex.some(x=>x.chk.some(Boolean)))delete p.active[k];
+}
+function draft(p,k){p.actDraft=p.actDraft||{};return p.actDraft[k]=p.actDraft[k]||{type:(p.acts||[])[0]||'run',min:'',dist:'',effort:'',note:''}}
+function logAct(k,di){
+  const p=P(),d=draft(p,k),msgs=[],label=ACTN[d.type]||'Activity',du=p.units==='kg'?'km':'mi';
+  const parsed=parseNotes(d.note,[]);p.limits=p.limits||[];p.limitLog=p.limitLog||{};
+  msgs.push({ok:true,t:`Logged ${label.toLowerCase()}${d.min?' · '+d.min+' min':''}${d.dist?' · '+d.dist+' '+du:''}${d.effort?' · '+d.effort:''}`});
+  const oldProg=JSON.parse(JSON.stringify(p.program));let rb=false;
+  for(const j of parsed.joints)if(!p.limits.includes(j)){p.limits.push(j);p.limitLog[j]=today();rb=true;
+    msgs.push({t:`Noted ${JN[j]} pain — lifting now skips exercises that load it. If it's still sore in a few days, get it checked.`})}
+  if(rb)rebuildDiff(p,oldProg,msgs,-1);
+  const big=d.effort==='hard'||parsed.hard||(d.effort==='moderate'&&num(d.min)>=45);
+  if(big){p.setsMod=-1;msgs.push({t:`That ${label.toLowerCase()} session was a big one — the next lifting day drops one set per exercise.`})}
+  p.log=p.log||[];
+  p.log.push({kind:'act',di:k==='x'?null:di,extra:k==='x',wk:p.week,date:today(),ts:Date.now(),name:label,type:d.type,min:d.min,dist:d.dist,effort:d.effort,note:d.note,changes:msgs});
+  delete p.actDraft[k];
+  p.pending=[...msgs,...(p.pending||[]).filter(m=>!m.t.startsWith('Logged '))];
+  if(k!=='x')rollover(p);save();
+}
+function logRest(di){const p=P();p.log=p.log||[];p.log.push({kind:'rest',di,wk:p.week,date:today(),ts:Date.now(),name:'Day off'});rollover(p);save()}
 function dayTag(d){const seen=[];d.ex.forEach(x=>{const n=PATN[x.pat];if(n&&!seen.includes(n))seen.push(n)});return seen.slice(0,3).join(' · ')}
 
 /* ================= notes parser ================= */
@@ -434,16 +469,7 @@ function logDay(di){
   for(const [id,f] of Object.entries(fb))if((f==='hurt'||f==='swap')&&!p.avoidEx.includes(id)){p.avoidEx.push(id);rebuild=true;
     if(f==='hurt'&&!parsed.joints.length)msgs.push({t:`${EXM[id].name} hurt, so it's out of the plan. Pain that hangs around is worth getting checked.`})}
   if(parsed.short){const i=MINS.indexOf(+p.minutes);if(i>0){p.minutes=MINS[i-1];rebuild=true;msgs.push({t:`Workouts trimmed to about ${p.minutes} min (change it in Profile).`})}}
-  if(rebuild){
-    p.program=buildProgram(p,oldProg);
-    p.program.days.forEach((dy,i)=>{const od=oldProg.days[i];if(!od)return;
-      const gone=od.slots.filter(x=>!dy.slots.some(y=>y.ex===x.ex)).map(x=>EXM[x.ex].name),
-            added=dy.slots.filter(y=>!od.slots.some(x=>x.ex===y.ex)).map(y=>EXM[y.ex].name);
-      gone.forEach((g,k)=>msgs.push({t:`${dy.name}: ${g} → ${added[k]||'dropped'}`}));
-    });
-    // drop unstarted active days so they pick up the new plan
-    for(const k of Object.keys(p.active||{}))if(+k!==di&&!p.active[k].ex.some(x=>x.chk.some(Boolean)))delete p.active[k];
-  }
+  if(rebuild)rebuildDiff(p,oldProg,msgs,di);
   p.setsMod=parsed.hard?-1:0;
   if(parsed.hard)msgs.push({t:'Next workout drops one set per exercise so you can recover.'});
   d.ex.forEach(x=>x.fb=fb[x.id]||x.fb||null);
@@ -451,13 +477,13 @@ function logDay(di){
   p.log.push({...d,wk:p.week,date:today(),ts:Date.now(),changes:msgs});
   delete p.active[di];
   p.pending=msgs;
-  if(weekLogs(p,p.week).length>=p.program.days.length){p.week++;p.weekStart=null}
+  rollover(p);
   save();
   return msgs;
 }
 
 /* ================= setup codes ================= */
-const CFG=['name','age','hFt','hIn','hCm','wt','units','goal','level','equip','days','minutes','limits','coach'];
+const CFG=['name','age','hFt','hIn','hCm','wt','units','goal','level','equip','days','minutes','limits','coach','acts'];
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,'');
 const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
 function codeFor(p){const o={v:1};CFG.forEach(k=>o[k]=p[k]);return enc(o)}
@@ -465,12 +491,12 @@ const linkFor=p=>location.origin+location.pathname+'#setup='+codeFor(p);
 function readCode(txt){let s=(txt||'').trim();const i=s.indexOf('#setup=');if(i>=0)s=s.slice(i+7);s=s.replace(/\s/g,'');const o=dec(s);if(!o||o.v!==1||!o.name)throw 0;return o}
 function makeProfile(o){
   const p={id:uid(),st:{},log:[],active:{},avoidEx:[],limitLog:{},week:1,setsMod:0,pending:[]};
-  CFG.forEach(k=>p[k]=o[k]);p.equip=p.equip||[];p.limits=p.limits||[];p.days=+p.days||3;p.minutes=+p.minutes||45;
+  CFG.forEach(k=>p[k]=o[k]);p.equip=p.equip||[];p.limits=p.limits||[];p.acts=p.acts||[];p.days=+p.days>=4?4:3;p.minutes=+p.minutes||45;
   p.program=buildProgram(p);S.profiles[p.id]=p;S.active=p.id;save();return p;
 }
 
 /* ================= views ================= */
-let view='plan',mode=null,pendingSetup=null,curWeek=null,archOpen=false,swapKey=null,armed=null;
+let xOpen=false,view='plan',mode=null,pendingSetup=null,curWeek=null,archOpen=false,swapKey=null,armed=null;
 function setTheme(){const t=S.theme||'auto';if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);
   $('#themeBtn').textContent='Theme · '+t[0].toUpperCase()+t.slice(1)}
 
@@ -483,7 +509,7 @@ function render(){
   if(!app){$('#weektabs').innerHTML='';$('#tag2').textContent='Workouts that read your notes';
     m.innerHTML=pendingSetup?vLanding():(!p&&!mode)?vWelcome():vForm();if(mode)syncUnits();return}
   const g=GOALS.find(x=>x[0]===p.goal);
-  $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days}×/wk · week ${p.week}`;
+  $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days} on / 1 off · cycle ${p.week}`;
   if(curWeek==null||curWeek>p.week)curWeek=p.week;
   renderTabs(p);
   m.innerHTML=vIntro(p)+`<main id="weeks">${vWeek(p,curWeek)}</main>`+`<section class="panel" id="logPanel">${view==='log'?vLog(p):''}</section>`+
@@ -494,7 +520,7 @@ function renderTabs(p){
   const show=archOpen||curWeek<p.week;
   let h='';
   if(past.length)h+=`<button class="btn arch" type="button" data-a="arch" aria-pressed="${show}">Archive (${past.length}) ${show?'▴':'▾'}</button>`;
-  for(let w=1;w<=p.week;w++)if(w===p.week||show)h+=`<button class="btn" type="button" role="tab" data-a="wk" data-w="${w}" aria-pressed="${w===curWeek}">Wk ${w}</button>`;
+  for(let w=1;w<=p.week;w++)if(w===p.week||show)h+=`<button class="btn" type="button" role="tab" data-a="wk" data-w="${w}" aria-pressed="${w===curWeek}">Cycle ${w}</button>`;
   $('#weektabs').innerHTML=h;
 }
 function vIntro(p){
@@ -502,29 +528,55 @@ function vIntro(p){
   const bits=[p.age?p.age+' yo':'',ht,p.wt?p.wt+' '+unit(p):'',
     'goal: '+(GOALS.find(x=>x[0]===p.goal)||[,''])[1].toLowerCase(),
     'gear: '+['bodyweight',...p.equip.map(q=>EQUIP.find(x=>x[0]===q)[1].toLowerCase())].join(', '),
-    `~${p.minutes} min`,(p.limits||[]).length?'easy on: '+p.limits.map(j=>JN[j]).join(', '):''].filter(Boolean);
+    `~${p.minutes} min lifts`,(p.acts||[]).length?'also: '+p.acts.map(k=>ACTN[k].toLowerCase()).join(', '):'',(p.limits||[]).length?'easy on: '+p.limits.map(j=>JN[j]).join(', '):''].filter(Boolean);
   return `<div class="intro"><p class="profile">${esc(bits.join(' · '))}</p>
   ${p.coach?`<div class="coach"><b>Coach note</b>${esc(p.coach)}</div>`:''}
-  <p class="legend">Tap a set number when it's done (the rest clock starts) &nbsp;|&nbsp; tap the reps or load to change them &nbsp;|&nbsp; ▶ restarts the rest clock &nbsp;|&nbsp; Easy / OK / Hard / Hurt tells the plan how it went &nbsp;|&nbsp; write a note and tap <b>Log workout</b> — the next workout changes to match</p></div>`;
+  <p class="legend">Tap a set number when it's done (the rest clock starts) &nbsp;|&nbsp; tap the reps or load to change them &nbsp;|&nbsp; ▶ restarts the rest clock &nbsp;|&nbsp; Easy / OK / Hard / Hurt tells the plan how it went &nbsp;|&nbsp; write a note and tap <b>Log workout</b> — the next workout changes to match &nbsp;|&nbsp; runs and kickboxing get logged right on their card</p></div>`;
 }
 function vWeek(p,w){
-  const cur=w===p.week,logs=weekLogs(p,w);
+  const cur=w===p.week,logs=weekLogs(p,w).sort((a,b)=>a.ts-b.ts);
   let cards=[],nArch=0;
   if(cur){
-    const nextDi=p.program.days.findIndex((_,di)=>!logs.some(l=>l.di===di));
-    logs.sort((a,b)=>a.ts-b.ts).forEach(l=>{cards.push(cardLogged(p,l,true));nArch++});
-    p.program.days.forEach((_,di)=>{if(!logs.some(l=>l.di===di))cards.push(cardLive(p,di,di===nextDi))});
-  }else logs.sort((a,b)=>a.ts-b.ts).forEach(l=>cards.push(cardLogged(p,l,false)));
-  if(!cards.length)cards.push('<p class="logempty">Nothing logged this week.</p>');
-  const ab=nArch&&cur?`<button class="btn dayarch" type="button" data-a="dayarch">Earlier this week (${nArch}) ▾</button>`:'';
+    const isDone=di=>logs.some(l=>l.di===di&&!l.extra);
+    const nextDi=p.program.days.findIndex((_,di)=>!isDone(di));
+    logs.forEach(l=>{cards.push(cardLogged(p,l,true));nArch++});
+    p.program.days.forEach((d,di)=>{if(isDone(di))return;const nx=di===nextDi;
+      cards.push(d.kind==='act'?cardAct(p,'d'+di,di,nx):d.kind==='rest'?cardRest(p,di,nx):cardLive(p,di,nx))});
+    if((p.acts||[]).length)cards.push(xOpen?cardAct(p,'x',null,false):`<button class="btn dayarch" type="button" data-a="xOpen">+ Log an extra run or kickboxing session</button>`);
+  }else logs.forEach(l=>cards.push(cardLogged(p,l,false)));
+  if(!cards.length)cards.push('<p class="logempty">Nothing logged this cycle.</p>');
+  const ab=nArch&&cur?`<button class="btn dayarch" type="button" data-a="dayarch">Earlier this cycle (${nArch}) ▾</button>`:'';
   return `<section class="week">${ab}${cards.join('')}</section>`;
+}
+function pendBox(p,on){return on&&(p.pending||[]).length?`<div class="ss"><span class="sslab">Changed from your last session</span>${p.pending.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}
+function cardAct(p,k,di,isNext){
+  const d=draft(p,k),du=p.units==='kg'?'km':'mi',title=k==='x'?'Extra session':actTitle(p);
+  const prev=describeParse(parseNotes(d.note,[])).filter(x=>!x.startsWith('drop one set'));
+  const big=d.effort==='hard'||(d.effort==='moderate'&&num(d.min)>=45)||parseNotes(d.note,[]).hard;
+  if(big)prev.push('take one set off each exercise on the next lifting day');
+  return `<article class="day${isNext?' today':''}">${head(k==='x'?'Extra':'Day '+(di+1),k==='x'?'any day':isNext?'next up':'up later',title,'Cardio','20–45 min')}
+  <div class="db"><p class="warm">${k==='x'?'Did something extra today? Log it so the next lifting day knows.':'Your pick — '+esc((p.acts||[]).map(x=>ACTN[x].toLowerCase()).join(' or '))+'. Keep most of these easy enough to talk through. A hard one is fine; it just trims the next lifting day.'}</p>
+  ${k==='x'?'':pendBox(p,isNext)}
+  <div class="actf"><span class="k">Activity</span><div class="fr">${(p.acts||[]).map(a=>`<button class="feel${d.type===a?' on':''}" type="button" data-a="actPick" data-k="${k}" data-f="type" data-v="${a}">${esc(ACTN[a])}</button>`).join('')}</div></div>
+  <div class="actrow"><label class="mi"><span class="k">Minutes</span><input type="number" inputmode="numeric" data-actk="${k}" data-actf="min" value="${esc(d.min)}"></label>
+  ${d.type==='run'||d.type==='bike'||d.type==='swim'?`<label class="mi"><span class="k">Distance (${du})</span><input type="number" inputmode="decimal" data-actk="${k}" data-actf="dist" value="${esc(d.dist)}"></label>`:''}</div>
+  <div class="actf"><span class="k">Effort</span><div class="fr">${[['easy','Easy'],['moderate','Moderate'],['hard','Hard']].map(([v,l])=>`<button class="feel${d.effort===v?' on':''}" type="button" data-a="actPick" data-k="${k}" data-f="effort" data-v="${v}">${l}</button>`).join('')}</div></div>
+  <textarea class="note" data-actk="${k}" data-actf="note" placeholder="Notes — how it felt, anything that hurt">${esc(d.note)}</textarea>
+  <ul class="preview" id="pv${k}">${prev.length?'<li><b>This will:</b></li>'+prev.map(x=>`<li>${esc(x)}</li>`).join(''):''}</ul>
+  <button class="btn go big logbtn" type="button" data-a="logAct" data-k="${k}" data-di="${di??''}">Log it</button>
+  ${k==='x'?'<button class="btn dayarch" type="button" data-a="xOpen">Cancel</button>':''}</div></article>`;
+}
+function cardRest(p,di,isNext){
+  return `<article class="day${isNext?' today':''}">${head('Day '+(di+1),isNext?'next up':'up later','Day off','Recover','—')}
+  <div class="db"><p class="warm" style="padding-bottom:0">Full rest. A walk or some stretching is fine. Sleep and food are the training today. Tomorrow the next cycle starts.</p>
+  ${isNext?'<button class="btn big logbtn" type="button" data-a="logRest" data-di="'+di+'">Day off done</button>':''}</div></article>`;
 }
 function head(n,when,type,tag,mins){
   return `<div class="dh"><span class="d-n">${esc(n)}</span><span class="d-when">${esc(when)}</span><span class="d-type">${esc(type)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="d-mins">${esc(mins)}</span></div>`;
 }
 function cardLive(p,di,isNext){
   const d=dayInst(p,di),started=!!(p.active||{})[di];
-  const pend=isNext&&(p.pending||[]).length?`<div class="ss"><span class="sslab">Changed from your last workout</span>${p.pending.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:'';
+  const pend=pendBox(p,isNext);
   const rows=d.ex.map((x,ei)=>exRow(p,d,di,x,ei,false)).join('');
   const prev=describeParse(parseNotes(d.note,d.ex));
   return `<article class="day${isNext?' today':''}" data-di="${di}">${head('Day '+(di+1),isNext?(started?'in progress':'next up'):'up later',d.name,dayTag(d),'≈ '+p.minutes+' min')}
@@ -547,6 +599,10 @@ function exRow(p,d,di,x,ei,ro){
   ${swapper}${meta}<div class="checks"><span class="lab">Sets</span>${boxes}${feels}</div></div>`;
 }
 function cardLogged(p,l,arch){
+  if(l.kind==='rest')return `<article class="day ro${arch?' arch':''}">${head('Day '+(l.di+1),'done '+fmtD(l.date,true),'Day off','Recover','—')}</article>`;
+  if(l.kind==='act'){const du=p.units==='kg'?'km':'mi';
+    return `<article class="day ro${arch?' arch':''}">${head(l.extra?'Extra':'Day '+(l.di+1),'done '+fmtD(l.date,true),l.name,l.effort||'',[l.min?l.min+' min':'',l.dist?l.dist+' '+du:''].filter(Boolean).join(' · ')||'—')}
+    ${l.note||(l.changes||[]).length>1?`<div class="db">${l.note?`<p class="noteview" style="margin-top:0">${esc(l.note)}</p>`:''}${(l.changes||[]).length>1?`<div class="ss" style="margin-top:12px"><span class="sslab">What this changed</span>${l.changes.slice(1).map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}</div>`:''}</article>`}
   const rows=l.ex.map((x,ei)=>exRow(p,l,'L',x,ei,true)).join('');
   return `<article class="day ro${arch?' arch':''}">${head('Day '+(l.di+1),'done '+fmtD(l.date,true),l.name,dayTag(l),l.ex.reduce((a,x)=>a+x.chk.filter(Boolean).length,0)+'/'+l.ex.reduce((a,x)=>a+x.sets,0)+' sets')}
   <div class="db">${rows}${l.note?`<p class="noteview">${esc(l.note)}</p>`:''}
@@ -554,13 +610,14 @@ function cardLogged(p,l,arch){
 }
 function vLog(p){
   const groups={};
-  (p.log||[]).forEach(l=>l.ex.forEach(x=>{const n=x.chk.filter(Boolean).length;if(!n)return;const e=EXM[x.id];
+  (p.log||[]).forEach(l=>l.ex&&l.ex.forEach(x=>{const n=x.chk.filter(Boolean).length;if(!n)return;const e=EXM[x.id];
     (groups[e.name]=groups[e.name]||[]).push({ts:l.ts,date:l.date,v:e.kind==='w'?(x.load?x.load+' '+unit(p):'—'):(x.reps+(e.kind==='t'?' s':' reps')),
       n:e.kind==='w'?num(x.load):num(x.reps),done:n,total:x.sets,scheme:x.sets+' × '+x.reps})}));
-  const names=Object.keys(groups);
-  if(!names.length)return '<p class="logempty">Nothing logged yet. Tick sets as you finish them and tap <b>Log workout</b> — each lift lands here with the date, so you can watch the numbers climb.</p>';
+  const names=Object.keys(groups),acts=(p.log||[]).filter(l=>l.kind==='act'&&(l.min||l.dist||l.note)),du=p.units==='kg'?'km':'mi';
+  const actCard=acts.length?`<div class="logcard"><h3>Runs &amp; kickboxing</h3><div class="logrow">${acts.map(a=>`<div class="logchip"><span class="lc-d">${fmtD(a.date)}</span><span class="lc-v">${esc(a.name)}</span><span class="lc-s">${esc([a.min?a.min+' min':'',a.dist?a.dist+' '+du:'',a.effort].filter(Boolean).join(' · '))}</span></div>`).join('')}</div></div>`:'';
+  if(!names.length&&!acts.length)return '<p class="logempty">Nothing logged yet. Tick sets as you finish them and tap <b>Log workout</b> — each lift lands here with the date, so you can watch the numbers climb.</p>';
   names.sort((a,b)=>groups[a][0].ts-groups[b][0].ts);
-  return names.map(n=>{const en=groups[n],best=Math.max(...en.map(e=>e.n));
+  return actCard+names.map(n=>{const en=groups[n],best=Math.max(...en.map(e=>e.n));
     return `<div class="logcard"><h3>${esc(n)}</h3><div class="logrow">${en.map(e=>`<div class="logchip${en.length>1&&e.n===best&&best>0?' pr':''}"><span class="lc-d">${fmtD(e.date)}</span><span class="lc-v">${esc(e.v)}</span><span class="lc-s">${e.done}/${e.total} · ${esc(e.scheme)}</span></div>`).join('')}</div></div>`}).join('');
 }
 function vProfile(p){
@@ -569,7 +626,7 @@ function vProfile(p){
   return `<div class="logcard"><h3>${esc(p.name)}</h3><dl class="kv">
    <dt>Age</dt><dd>${esc(p.age||'—')}</dd><dt>Height</dt><dd>${esc(ht)}</dd><dt>Weight</dt><dd>${p.wt?esc(p.wt)+' '+unit(p):'—'}</dd>
    <dt>Goal</dt><dd>${esc((GOALS.find(x=>x[0]===p.goal)||[,''])[1])}</dd><dt>Level</dt><dd>${esc((LEVELS.find(x=>x[0]===p.level)||[,''])[1])}</dd>
-   <dt>Gear</dt><dd>${esc(['Bodyweight',...p.equip.map(q=>EQUIP.find(x=>x[0]===q)[1])].join(', '))}</dd><dt>Schedule</dt><dd>${p.days}×/week · ${p.minutes} min</dd></dl>
+   <dt>Gear</dt><dd>${esc(['Bodyweight',...p.equip.map(q=>EQUIP.find(x=>x[0]===q)[1])].join(', '))}</dd><dt>Schedule</dt><dd>${p.days} on · 1 off · ${p.minutes} min lifts</dd><dt>Also does</dt><dd>${esc((p.acts||[]).map(k=>ACTN[k]).join(', ')||'—')}</dd></dl>
    <div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="edit">Edit profile</button></div></div>
   ${(p.limits||[]).length||(p.avoidEx||[]).length?`<div class="logcard"><h3>Going easy on</h3>
    ${(p.limits||[]).map(j=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(JOINTS.find(x=>x[0]===j)[1])}${p.limitLog&&p.limitLog[j]?` <span class="u">since ${fmtD(p.limitLog[j])}</span>`:''}</span><button class="btn" style="flex:none" type="button" data-a="unlimit" data-j="${j}">Feels fine now</button></div>`).join('')}
@@ -589,15 +646,17 @@ function vFoot(p){
   const lb=unit(p),teen=isTeen(p);
   const inc=teen?(p.units==='kg'?'2–2.5 kg':'5 lb'):(p.units==='kg'?'2.5 kg upper / 5 kg lower':'5 lb upper / 10 lb lower');
   return `<footer class="foot"><h2>How this plan works</h2><ul>
-  <li>The rotation is <b>${esc(names)}</b>, ${p.days} workouts a week. Do the next card — the order matters more than the day of the week. Miss one? Just do the next card; don't double up.</li>
+  <li>Each cycle is <b>${esc(names)}</b>, then it repeats. Do the next card — the order matters more than the calendar. Miss a day? Just do the next card; don't double up.</li>
+  ${(p.acts||[]).length?`<li>The ${esc(actTitle(p).toLowerCase())} day sits after a leg day, never right before one. Log it on its card (minutes, distance, effort). Did an extra session on a lifting day? Use <b>+ Log an extra run or kickboxing session</b>. A hard session, or 45+ minutes at moderate, takes one set off each lift next time.</li>`:''}
   <li>Finish every set and tap <b>Log workout</b>, and the weight goes up ${inc} next time. Bodyweight moves add a rep, timed holds add 5 s.</li>
   <li><b>Easy</b> bumps it ${teen?'up':'up double'}, <b>Hard</b> with missed reps backs off about 10%, and <b>Hurt</b> swaps the exercise out.</li>
   <li>Notes get read. Write it the way you'd say it: “squats felt easy”, “my knee hurt on lunges”, “ran out of time”, “I hate burpees”, “so tired today”. The card shows what will change before you log.</li>
   <li>Every lift has a <b>Swap</b> button that picks something similar with your gear. Swaps stick.</li>
-  <li>When the whole week is logged, the next week opens and the old one moves to the <b>Archive</b>.</li></ul>
+  <li>When the day off is logged, the next cycle opens and the old one moves to the <b>Archive</b>.</li></ul>
   <h2>${teen?'At '+esc(p.age):'Staying healthy'}</h2><ul>
   <li>The 5-minute warm-up isn't optional. It's what keeps the joints happy.</li>
   <li>Form first. Leave about 2 reps in the tank on every set. If the form breaks, the set is over.</li>
+  <li>Take the day off. It's when the training actually turns into strength.</li>
   <li>Sore muscles the next day are normal. A sharp pain or a joint that hurts is not: stop that exercise, tap <b>Hurt</b>, and tell ${teen?'a parent or coach':'someone who can take a look'}.</li>
   <li>${teen?'Sleep (8–10 hours at your age) and regular meals are where the strength actually gets built.':'Sleep and regular meals are where the strength actually gets built.'}</li></ul>
   <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. Profile → <b>Save backup</b> puts a copy in Files.</li></ul></footer>`;
@@ -630,7 +689,7 @@ function chipGroup(name,opts,sel,type='radio'){
   return `<div class="chips">${opts.map(([v,l])=>`<label><input type="${type}" name="${name}" value="${v}" ${(Array.isArray(sel)?sel.includes(v):String(sel)===String(v))?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
 }
 function vForm(){
-  const p=mode==='edit'?P():{units:'lb',goal:'general',level:'beginner',equip:[],days:3,minutes:45,limits:[]};
+  const p=mode==='edit'?P():{units:'lb',goal:'general',level:'beginner',equip:[],days:4,minutes:45,limits:[],acts:[]};
   return `<div class="day"><div class="dh"><span class="d-type">${mode==='edit'?'Edit profile':'New profile'}</span><span class="d-mins"><button class="btn" type="button" data-a="cancelForm">Cancel</button></span></div><div class="db">
   <p class="legend" style="margin-top:0">Setting this up for someone else? Fill it in, then use <b>Profile → Share link</b> to text it to them.</p>
   <form id="pf" autocomplete="off">
@@ -645,7 +704,8 @@ function vForm(){
   <span class="f">Main goal</span>${chipGroup('goal',GOALS,p.goal)}
   <span class="f">Experience</span>${chipGroup('level',LEVELS,p.level)}
   <span class="f">Equipment (bodyweight always counts)</span>${chipGroup('equip',EQUIP,p.equip,'checkbox')}
-  <span class="f">Workouts per week</span>${chipGroup('days',[[2,'2'],[3,'3'],[4,'4'],[5,'5']],p.days)}
+  <span class="f">Training days before a day off</span>${chipGroup('days',[[3,'3 on · 1 off'],[4,'4 on · 1 off']],+p.days>=4?4:3)}
+  <span class="f">Other training (gets its own day each cycle)</span>${chipGroup('acts',ACTS,p.acts||[],'checkbox')}
   <span class="f">Time per workout</span>${chipGroup('minutes',MINS.map(m=>[m,m+' min']),p.minutes)}
   <span class="f">Go easy on</span>${chipGroup('limits',JOINTS,p.limits||[],'checkbox')}
   <label class="f" for="f-coach">Coach note (shows at the top of their plan)</label>
@@ -681,6 +741,13 @@ const act={
   fb:b=>{const d=ensureActive(+b.dataset.di),x=d.ex[+b.dataset.ei];x.fb=x.fb===b.dataset.v?null:b.dataset.v;save();
     b.parentElement.querySelectorAll('.feel').forEach(f=>f.classList.toggle('on',x.fb===f.dataset.v))},
   rest:b=>startTimer(+b.dataset.s),
+  xOpen:()=>{xOpen=!xOpen;render()},
+  actPick:b=>{const d=draft(P(),b.dataset.k),f=b.dataset.f,v=b.dataset.v;d[f]=(f==='effort'&&d[f]===v)?'':v;save();render()},
+  logAct:b=>{const k=b.dataset.k,d=draft(P(),k);
+    if(!d.min&&!d.note.trim()&&armed!=='act'+k){armed='act'+k;b.textContent=k==='x'?'Nothing filled in — log anyway?':'Nothing filled in — log as skipped?';b.classList.add('danger');return}
+    disarm();logAct(k,b.dataset.di===''?null:+b.dataset.di);if(k==='x')xOpen=false;curWeek=P().week;render();
+    const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({behavior:'smooth',block:'start'})},
+  logRest:b=>{logRest(+b.dataset.di);curWeek=P().week;render();scrollTo(0,0)},
   swap:b=>{swapKey=swapKey===b.dataset.k?null:b.dataset.k;render()},
   log:b=>{const di=+b.dataset.di,d=dayInst(P(),di);
     if(!d.ex.some(x=>x.chk.some(Boolean))&&!d.note.trim()&&armed!=='log'+di){armed='log'+di;b.textContent='No sets ticked — log anyway?';b.classList.add('danger');return}
@@ -711,10 +778,14 @@ const act={
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();$('#bkMsg').textContent='Backup downloaded.'},
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
-  const a=b.dataset.a;if(armed&&a!=='rebuild'&&a!=='delProfile'&&a!=='log')disarm();
+  const a=b.dataset.a;if(armed&&a!=='rebuild'&&a!=='delProfile'&&a!=='log'&&a!=='logAct')disarm();
   act[a]&&act[a](b,e)});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset&&t.dataset.f){const d=ensureActive(+t.dataset.di);d.ex[+t.dataset.ei][t.dataset.f]=t.textContent.trim();save();return}
+  if(t.dataset&&t.dataset.actk){const k=t.dataset.actk,d=draft(P(),k);d[t.dataset.actf]=t.value;save();
+    if(t.dataset.actf!=='dist'){const L=describeParse(parseNotes(d.note,[])).filter(x=>!x.startsWith('drop one set'));
+      if(d.effort==='hard'||(d.effort==='moderate'&&num(d.min)>=45)||parseNotes(d.note,[]).hard)L.push('take one set off each exercise on the next lifting day');
+      $('#pv'+k).innerHTML=L.length?'<li><b>This will:</b></li>'+L.map(x=>`<li>${esc(x)}</li>`).join(''):''}return}
   if(t.dataset&&t.dataset.note!=null){const di=+t.dataset.note,d=ensureActive(di);d.note=t.value;save();
     const L=describeParse(parseNotes(d.note,d.ex));$('#pv'+di).innerHTML=L.length?'<li><b>Next time I’ll:</b></li>'+L.map(x=>`<li>${esc(x)}</li>`).join(''):''}});
 document.addEventListener('change',e=>{const t=e.target;
@@ -729,14 +800,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEd
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();
   const fd=new FormData(e.target),o={};
   ['name','age','hFt','hIn','hCm','wt','units','goal','level','days','minutes','coach'].forEach(k=>o[k]=(fd.get(k)||'').toString().trim());
-  o.equip=fd.getAll('equip');o.limits=fd.getAll('limits');o.days=+o.days;o.minutes=+o.minutes;if(!o.name)return;
-  if(mode==='edit'){const p=P();Object.assign(p,o);p.program=buildProgram(p,p.program);p.active={};view='profile'}
+  o.equip=fd.getAll('equip');o.limits=fd.getAll('limits');o.acts=fd.getAll('acts');o.days=+o.days;o.minutes=+o.minutes;if(!o.name)return;
+  if(mode==='edit'){const p=P();Object.assign(p,o);p.program=buildProgram(p,p.program);p.active={};p.actDraft={};view='profile'}
   else{makeProfile(o);view='plan';curWeek=null}
   mode=null;save();render();scrollTo(0,0)});
 
 /* ================= boot ================= */
 if(location.hash.startsWith('#setup=')){try{pendingSetup=readCode(location.hash)}catch(e){history.replaceState(null,'',location.pathname)}}
+for(const p of Object.values(S.profiles)){if(p.program&&p.program.days[0]&&!p.program.days[0].kind){p.days=+p.days>=4?4:3;p.acts=p.acts||[];p.program=buildProgram(p,p.program);p.active={}}}
 setTheme();render();
+const setHdr=()=>document.documentElement.style.setProperty('--hdr',($('.site').offsetHeight+10)+'px');setHdr();new ResizeObserver(setHdr).observe($('.site'));
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

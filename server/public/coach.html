@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LN Coach">
+<meta name="robots" content="noindex">
+<title>LiftNote Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: the coach's clipboard — what got done, what hurt, what's next
+   IDEA: the same Basement Block plan sheet, read from the other side
+   PICTURE: one card per athlete, newest workout first, best lifts as yellow chips
+   COLOUR and TYPE: slate, ink, bar-plate yellow; Barlow Condensed caps, Barlow, IBM Plex Mono
+   LAYOUT: one column, sticky header, cards stack */
+:root{--bg:#F3F4F1;--surface:#FFFFFF;--surface-2:#F6F7F4;--ink:#1A1C1E;--muted:#5C6470;--faint:#8B929A;--line:#DBDED9;--line-strong:#C6CAC2;
+--accent:#9A6410;--accent-bg:#F2B705;--accent-ink:#1B1500;--danger:#A83A2C;--shadow:0 1px 2px rgba(20,23,20,.05),0 10px 26px -16px rgba(20,23,20,.22);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#131619;--surface:#1B1F23;--surface-2:#22272C;--ink:#E9EBEC;--muted:#9AA2AB;--faint:#767F89;--line:#2B3137;--line-strong:#3B434B;
+--accent:#F2B705;--accent-bg:#F2B705;--accent-ink:#14171A;--danger:#E4695A;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -18px rgba(0,0,0,.65);color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Barlow',-apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px calc(env(safe-area-inset-bottom) + 60px)}
+.site{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;margin:0 -16px 6px}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+h1{font:700 22px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase;margin:0}
+.tag2{font:500 11.5px/1.35 'IBM Plex Mono',monospace;color:var(--muted);margin:5px 0 0}
+.btn{font:600 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:0 12px;min-height:36px;cursor:pointer}
+.btn.go{background:var(--accent-bg);color:var(--accent-ink);border-color:transparent}
+.btn.danger{background:var(--danger);color:#fff;border-color:transparent}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--accent-bg);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
+.dh{display:flex;align-items:baseline;gap:8px 10px;flex-wrap:wrap;padding:13px 15px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.d-n{font:700 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.d-type{font:700 22px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+.d-when{font:500 11.5px/1 'IBM Plex Mono',monospace;color:var(--muted)}
+.d-mins{margin-left:auto;font:500 10.5px/1 'IBM Plex Mono',monospace;color:var(--faint);white-space:nowrap}
+.db{padding:12px 15px 16px}
+.profile{font:500 12.5px/1.6 'IBM Plex Mono',monospace;color:var(--muted);margin:0 0 8px}
+.k{font:600 10px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);display:block;margin:16px 0 8px}
+.tag{font:600 9.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.13em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.tag.hurt{background:var(--danger);color:#fff;border-color:transparent}
+.tag.y{background:var(--accent-bg);color:var(--accent-ink);border-color:transparent}
+.stat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat div{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font:500 22px/1.1 'IBM Plex Mono',monospace}
+.stat span{font:600 9.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;flex-direction:column;gap:2px;background:var(--surface-2);border:1px solid var(--accent-bg);border-radius:8px;padding:6px 10px;min-width:92px}
+.chip .n{font-size:11.5px;color:var(--muted);line-height:1.25}
+.chip .v{font:500 14px/1.3 'IBM Plex Mono',monospace}
+.sess{border-top:1px dashed var(--line);padding:11px 0}
+.sess:first-of-type{border-top:0}
+.sh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.sh .t{font:700 16px/1.1 'Barlow Condensed',sans-serif}
+.sh .d{font:500 11.5px/1 'IBM Plex Mono',monospace;color:var(--muted)}
+.sh .r{margin-left:auto;font:500 11px/1 'IBM Plex Mono',monospace;color:var(--faint)}
+ul.ex{list-style:none;margin:6px 0 0;padding:0}
+ul.ex li{display:flex;gap:10px;justify-content:space-between;font-size:13.5px;padding:2px 0}
+ul.ex li .m{font:500 12.5px/1.5 'IBM Plex Mono',monospace;color:var(--muted);text-align:right;white-space:nowrap}
+.note{margin:8px 0 0;font-size:14px;background:var(--surface-2);border-radius:9px;padding:8px 11px}
+.ss{border-left:2px solid var(--accent-bg);padding:2px 0 2px 12px;margin:8px 0 0;font-size:13px;color:var(--muted)}
+.ss p{margin:2px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.msg{font:500 12px/1.4 'IBM Plex Mono',monospace;color:var(--accent);margin:8px 0 0;min-height:1em;word-break:break-all}
+.empty{color:var(--faint);font-size:14px;padding:18px 2px}
+input{font:500 16px 'IBM Plex Mono',monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;padding:10px 11px;width:100%}
+details summary{cursor:pointer;font:600 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 0 4px}
+@media (max-width:520px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site"><div class="top"><div><h1>LiftNote · Coach</h1><p class="tag2" id="sub">Read-only view of synced workouts</p></div>
+  <div id="tools" hidden><button class="btn" type="button" data-a="refresh">Refresh</button> <button class="btn" type="button" data-a="logout">Lock</button></div></div></header>
+  <main id="main"></main>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pass='';try{pass=localStorage.getItem('ln-coach')||''}catch(e){}
+let appUrl='',armed=null;
+const GOALS={strength:'Get stronger',muscle:'Build muscle',athletic:'Sports & athleticism',endurance:'Conditioning',general:'Overall fitness'};
+const ACTN={run:'running',kick:'kickboxing',bike:'cycling',swim:'swimming',sport:'sports practice'};
+const JN={knee:'Knees',shoulder:'Shoulders',back:'Lower back',wrist:'Wrists',elbow:'Elbows',hip:'Hips'};
+const fmtD=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})};
+const ago=t=>{const s=(Date.now()-new Date(t))/1000;return s<90?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
+const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.]/g,''));return isFinite(n)?n:0};
+
+function vLogin(err){
+  $('#tools').hidden=true;
+  $('#main').innerHTML=`<div class="card"><div class="dh"><span class="d-type">Coach passcode</span></div><div class="db">
+  <p class="profile">Enter the passcode you set on Railway (COACH_PASSCODE). This phone remembers it.</p>
+  <form id="lf"><input type="password" id="pw" autocomplete="current-password" aria-label="Passcode"><div class="row"><button class="btn go" type="submit">Open</button></div></form>
+  <p class="msg">${esc(err||'')}</p></div></div>`;
+  $('#pw').focus();
+}
+async function load(){
+  $('#main').innerHTML='<p class="empty">Loading…</p>';
+  let r;try{r=await fetch('/api/coach',{headers:{'x-coach-pass':pass}})}catch(e){$('#main').innerHTML='<p class="empty">Can\'t reach the server. Check the connection and tap Refresh.</p>';return}
+  if(r.status===401||r.status===503){const j=await r.json().catch(()=>({}));vLogin(r.status===401&&pass?'Wrong passcode.':j.error||'');return}
+  const j=await r.json();appUrl=j.appUrl;$('#tools').hidden=false;
+  const ps=j.profiles||[];
+  $('#sub').textContent=`${ps.length} athlete${ps.length===1?'':'s'} · updated ${new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`;
+  $('#main').innerHTML=ps.length?ps.map(card).join(''):'<p class="empty">Nothing synced yet. A profile shows up here after its first logged workout on that phone.</p>';
+}
+function card(r){
+  const p=r.data||{},names=p._names||{},u=p.units==='kg'?'kg':'lb',du=p.units==='kg'?'km':'mi';
+  const log=(p.log||[]).slice().sort((a,b)=>b.ts-a.ts);
+  const lifts=log.filter(l=>l.ex),acts=log.filter(l=>l.kind==='act'),days=(p.program&&p.program.days)||[];
+  const cyc=log.filter(l=>l.wk===p.week&&!l.extra);
+  const nextI=days.findIndex((_,i)=>!cyc.some(l=>l.di===i));const next=days[nextI];
+  // best lifts
+  const best={};lifts.forEach(l=>l.ex.forEach(x=>{if(!x.chk||!x.chk.some(Boolean))return;const w=num(x.load);if(!w)return;const n=names[x.id]||x.id;if(!best[n]||w>best[n].w)best[n]={w,date:l.date,reps:x.reps}}));
+  const bestArr=Object.entries(best).sort((a,b)=>b[1].w-a[1].w).slice(0,8);
+  const last14=log.filter(l=>Date.now()-l.ts<14*864e5&&l.kind!=='rest').length;
+  const hurt=lifts.slice(0,10).flatMap(l=>l.ex.filter(x=>x.fb==='hurt').map(x=>names[x.id]||x.id));
+  const bits=[p.age?p.age+' yo':'',GOALS[p.goal]||'',`${p.days} on · 1 off`,(p.acts||[]).length?'also '+p.acts.map(a=>ACTN[a]||a).join(', '):''].filter(Boolean);
+  const sess=log.filter(l=>l.kind!=='rest').slice(0,12).map(l=>{
+    if(l.kind==='act')return `<div class="sess"><div class="sh"><span class="t">${esc(l.name)}</span><span class="d">${esc(fmtD(l.date))}</span>${l.effort?`<span class="tag">${esc(l.effort)}</span>`:''}<span class="r">${esc([l.min?l.min+' min':'',l.dist?l.dist+' '+du:''].filter(Boolean).join(' · '))}</span></div>
+      ${l.note?`<p class="note">${esc(l.note)}</p>`:''}${(l.changes||[]).length>1?`<div class="ss">${l.changes.slice(1).map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}</div>`;
+    const done=l.ex.reduce((a,x)=>a+(x.chk||[]).filter(Boolean).length,0),tot=l.ex.reduce((a,x)=>a+x.sets,0);
+    return `<div class="sess"><div class="sh"><span class="t">${esc(l.name)}</span><span class="d">${esc(fmtD(l.date))}</span>${l.stamped?'<span class="tag y">stamped</span>':''}<span class="r">${done}/${tot} sets</span></div>
+    <ul class="ex">${l.ex.map(x=>{const n=(x.chk||[]).filter(Boolean).length;return `<li><span>${esc(names[x.id]||x.id)} ${x.fb?`<span class="tag${x.fb==='hurt'?' hurt':''}">${x.fb==='right'?'ok':esc(x.fb)}</span>`:''}</span><span class="m">${n}/${x.sets} × ${esc(x.reps)}${x.load?' · '+esc(x.load)+' '+u:''}</span></li>`}).join('')}</ul>
+    ${l.note?`<p class="note">${esc(l.note)}</p>`:''}${(l.changes||[]).length?`<details><summary>${l.changes.length} plan change${l.changes.length>1?'s':''}</summary><div class="ss">${l.changes.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div></details>`:''}</div>`}).join('');
+  return `<article class="card"><div class="dh"><span class="d-type">${esc(p.name)}</span><span class="d-when">cycle ${esc(p.week||1)}</span><span class="d-mins">synced ${esc(ago(r.updated_at))}</span></div>
+  <div class="db"><p class="profile">${esc(bits.join(' · '))}</p>
+  <div class="stat"><div><b>${lifts.length}</b><span>Lifting days</span></div><div><b>${acts.length}</b><span>Runs / kickboxing</span></div><div><b>${last14}</b><span>Last 14 days</span></div><div><b>${esc(log[0]?fmtD(log[0].date).replace(/^\w+, /,''):'—')}</b><span>Last workout</span></div></div>
+  ${next?`<span class="k">Next up</span><p style="margin:0">Day ${nextI+1} · <b>${esc(next.name)}</b></p>`:''}
+  ${(p.limits||[]).length||hurt.length?`<span class="k">Going easy on</span><div class="chips" style="gap:6px">${(p.limits||[]).map(j=>`<span class="tag hurt">${esc(JN[j]||j)}</span>`).join('')}${[...new Set(hurt)].map(n=>`<span class="tag">${esc(n)} hurt</span>`).join('')}</div>`:''}
+  ${bestArr.length?`<span class="k">Best lifts</span><div class="chips">${bestArr.map(([n,b])=>`<div class="chip"><span class="n">${esc(n)}</span><span class="v">${b.w} ${u}</span></div>`).join('')}</div>`:''}
+  <span class="k">Recent sessions</span>${sess||'<p class="empty">No sessions yet.</p>'}
+  <div class="row"><button class="btn" type="button" data-a="restore" data-k="${esc(r.key)}">Copy restore link</button>
+  <button class="btn${armed===r.key?' danger':''}" type="button" data-a="del" data-k="${esc(r.key)}">${armed===r.key?'Delete — sure?':'Remove'}</button></div>
+  <p class="msg" id="m-${esc(r.key)}"></p></div></article>`;
+}
+document.addEventListener('submit',e=>{if(e.target.id!=='lf')return;e.preventDefault();pass=$('#pw').value.trim();try{localStorage.setItem('ln-coach',pass)}catch(x){}load()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,k=b.dataset.k;
+  if(a!=='del')armed=null;
+  if(a==='refresh')load();
+  if(a==='logout'){pass='';try{localStorage.removeItem('ln-coach')}catch(x){}vLogin()}
+  if(a==='restore'){const url=appUrl+'#restore='+k,m=$('#m-'+k);
+    if(navigator.share){try{await navigator.share({title:'LiftNote restore',text:'Open this in Safari to bring your LiftNote workouts back:',url});return}catch(x){if(x.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);m.textContent='Restore link copied — text it to them. Opening it brings everything back on a new phone.'}catch(x){m.textContent=url}}
+  if(a==='del'){if(armed!==k){armed=k;b.textContent='Delete — sure?';b.classList.add('danger');return}
+    armed=null;const r=await fetch('/api/coach/'+encodeURIComponent(k),{method:'DELETE',headers:{'x-coach-pass':pass}});if(r.ok)load()}
+});
+pass?load():vLogin();
+}
+</script>
+</body>
+</html>

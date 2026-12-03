@@ -416,7 +416,32 @@ const SHORT=' Short on time? Do the first three exercises.';
 const KEY='liftnote.v2';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.profiles)S={profiles:{},active:null,theme:'auto'};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{saveLocal();queueSync()};
+/* ---- online sync: set SYNC_URL to the Railway address ---- */
+const SYNC_URL=(()=>{try{return localStorage.getItem('liftnote.syncUrl')}catch(e){}})()||'';
+const newKey=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('')};
+let syncT=null,syncing=false;
+const canSync=p=>!!(SYNC_URL&&p&&p.syncKey&&p.sync!==false&&(p.log||[]).length);
+function queueSync(){clearTimeout(syncT);syncT=setTimeout(syncNow,2500)}
+async function syncNow(){
+  const p=S.profiles&&S.profiles[S.active];if(!canSync(p)||syncing)return;
+  syncing=true;const at=Date.now();
+  const names={};(p.log||[]).forEach(l=>(l.ex||[]).forEach(x=>{if(EXM[x.id])names[x.id]=EXM[x.id].name}));
+  const data={...p,actDraft:undefined,active:undefined,_names:names,_app:'liftnote'};
+  try{const r=await fetch(SYNC_URL.replace(/\/$/,'')+'/api/p/'+p.syncKey,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
+    if(r.ok){p.lastSync=at;saveLocal();paintSync()}}catch(e){}
+  syncing=false;
+}
+async function fetchCloud(key){if(!SYNC_URL||!key)return null;try{const r=await fetch(SYNC_URL.replace(/\/$/,'')+'/api/p/'+key);if(!r.ok)return null;return (await r.json()).data}catch(e){return null}}
+function paintSync(){const p=S.profiles&&S.profiles[S.active],el=document.getElementById('sync');if(!p||!el)return;
+  const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
+  let t;
+  if(SYNC_URL&&p.sync!==false&&p.syncKey){t=(p.log||[]).length?(p.lastSync?'synced '+ago(p.lastSync):'waiting to sync'):'syncs after the first workout'}
+  else if(p.sync===false)t='coach copy · syncs from their phone';
+  else t='saved on this phone · '+(p.lastBackup?'last backup '+new Date(p.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'no backup yet');
+  el.innerHTML='<span class="dot"></span>'+t}
+addEventListener('online',queueSync);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')queueSync()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 const P=()=>S.profiles[S.active];
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -623,11 +648,11 @@ function logDay(di){
 const CFG=['name','age','hFt','hIn','hCm','wt','units','goal','level','equip','days','minutes','limits','coach','acts','start'];
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,'');
 const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
-function codeFor(p){const o={v:1};CFG.forEach(k=>o[k]=p[k]);return enc(o)}
+function codeFor(p){const o={v:1};CFG.forEach(k=>o[k]=p[k]);if(p.syncKey)o.k=p.syncKey;return enc(o)}
 const linkFor=p=>location.origin+location.pathname+'#setup='+codeFor(p);
 function readCode(txt){let s=(txt||'').trim();const i=s.indexOf('#setup=');if(i>=0)s=s.slice(i+7);s=s.replace(/\s/g,'');const o=dec(s);if(!o||o.v!==1||!o.name)throw 0;return o}
 function makeProfile(o){
-  const p={id:uid(),st:{},log:[],active:{},avoidEx:[],limitLog:{},week:1,setsMod:0,pending:[]};
+  const p={id:uid(),st:{},log:[],active:{},avoidEx:[],limitLog:{},week:1,setsMod:0,pending:[],syncKey:o.k||newKey(),sync:true};
   CFG.forEach(k=>p[k]=o[k]);p.equip=p.equip||[];p.limits=p.limits||[];p.acts=p.acts||[];p.days=+p.days>=4?4:3;p.minutes=+p.minutes||45;
   p.program=buildProgram(p);S.profiles[p.id]=p;S.active=p.id;save();return p;
 }
@@ -647,8 +672,7 @@ function render(){
     m.innerHTML=pendingSetup?vLanding():(!p&&!mode)?vWelcome():vForm();if(mode)syncUnits();return}
   const g=GOALS.find(x=>x[0]===p.goal);
   PD=planDates(p);
-  const lb=p.lastBackup?new Date(p.lastBackup):null;
-  $('#sync').innerHTML='<span class="dot"></span>saved on this phone · '+(lb?'last backup '+lb.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'no backup yet');
+  paintSync();
   $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days} on / 1 off · cycle ${p.week}${cycleRange(p)?' · '+cycleRange(p):''}`;
   if(curWeek==null||curWeek>p.week)curWeek=p.week;
   renderTabs(p);
@@ -689,7 +713,7 @@ function vWeek(p,w){
   const ab=nArch&&cur?`<button class="btn dayarch" type="button" data-a="dayarch">Earlier this cycle (${nArch}) ▾</button>`:'';
   return `<section class="week">${sc}${ab}${cards.join('')}</section>`;
 }
-function backupDue(p){const n=(p.log||[]).filter(l=>l.kind!=='rest').length;return p.lastBackup?Date.now()-p.lastBackup>14*864e5:n>=3}
+function backupDue(p){if(SYNC_URL&&p.sync!==false&&p.lastSync&&Date.now()-p.lastSync<3*864e5)return false;const n=(p.log||[]).filter(l=>l.kind!=='rest').length;return p.lastBackup?Date.now()-p.lastBackup>14*864e5:n>=3}
 function stampCard(p,l){
   if(!l)return '';
   const du=p.units==='kg'?'km':'mi',on=!!l.stamped;
@@ -800,12 +824,12 @@ function vProfile(p){
    ${planEx(p).map(({e,s})=>{const rx=rxFor(p,s);return `<div class="wr"><span class="nm">${esc(e.name)}<small>${esc(rx.sets+' × '+rx.reps+(e.kind==='t'?' sec':''))}${MAIN.has(s.pat)&&family(p,e.id).length>1?' · rotates through '+family(p,e.id).length+' versions':''}</small></span>
     ${e.kind==='w'?`<input type="number" inputmode="decimal" data-stw="${e.id}" value="${esc(rx.load)}" placeholder="${unit(p)}" aria-label="${esc(e.name)} weight">`:'<span class="u" style="text-align:center">body</span>'}
     <select data-strest="${e.id}" aria-label="${esc(e.name)} rest">${[30,45,60,75,90,120,150,180,240].map(v=>`<option value="${v}"${v===rx.rest?' selected':''}>${fmtRest(v)}</option>`).join('')}${[30,45,60,75,90,120,150,180,240].includes(rx.rest)?'':`<option value="${rx.rest}" selected>${fmtRest(rx.rest)}</option>`}</select></div>`}).join('')}</div>
-  <div class="logcard"><h3>Share setup</h3><p class="legend" style="margin:0 0 10px">Text this to ${esc(p.name)}. It opens in Safari and walks them through adding LiftNote to the Home Screen and loading this profile. Settings only — no history.</p>
+  <div class="logcard"><h3>Share setup</h3><p class="legend" style="margin:0 0 10px">Text this to ${esc(p.name)}. It opens in Safari and walks them through adding LiftNote to the Home Screen and loading this profile.${SYNC_URL?' Once shared, this copy stops syncing — their phone is the one that syncs. Sending the link again later restores everything they\'ve logged.':''}</p>
    <div class="row"><button class="btn go" type="button" data-a="share">Share link</button><button class="btn" type="button" data-a="copyLink">Copy link</button></div><p class="msg" id="shareMsg"></p></div>
   <div class="logcard"><h3>Profiles on this phone</h3>
    ${others.map(o=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(o.name)}${o.id===S.active?' <span class="tag">active</span>':''}</span>${o.id!==S.active?`<button class="btn" style="flex:none" type="button" data-a="switch" data-id="${o.id}">Switch</button>`:''}</div>`).join('')}
    <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-a="new">Add a profile</button></div></div>
-  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">Everything lives on this phone only. Each backup is a complete copy — every profile, workout, note and weight. The app asks for one about every two weeks. To bring it all back on a new phone: <b>Restore</b> and pick the newest file.</p>
+  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">${SYNC_URL&&p.sync!==false?'Workouts save online automatically a few seconds after each one is logged — nothing to do. A backup file is optional.':'Everything lives on this phone only. Each backup is a complete copy — every profile, workout, note and weight. The app asks for one about every two weeks.'} To bring it all back on a new phone: <b>Restore</b> and pick the newest file.</p>
    <div class="row"><button class="btn" type="button" data-a="backup">Save backup</button><label class="btn" style="display:grid;place-items:center">Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div><p class="msg" id="bkMsg"></p></div>
   <div class="row" style="margin-top:14px"><button class="btn${armed==='rebuild'?' danger':''}" type="button" data-a="rebuild">${armed==='rebuild'?'Rebuild — sure?':'Pick fresh exercises'}</button>
    <button class="btn${armed==='del'?' danger':''}" type="button" data-a="delProfile">${armed==='del'?'Delete — sure?':'Delete profile'}</button></div>`;
@@ -830,7 +854,7 @@ function vFoot(p){
   <li>Take the day off. It's when the training actually turns into strength.</li>
   <li>Sore muscles the next day are normal. A sharp pain or a joint that hurts is not: stop that exercise, tap <b>Hurt</b>, and tell ${teen?'a parent or coach':'someone who can take a look'}.</li>
   <li>${teen?'Sleep (8–10 hours at your age) and regular meals are where the strength actually gets built.':'Sleep and regular meals are where the strength actually gets built.'}</li></ul>
-  <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. About every two weeks the done card offers a <b>Quick backup</b> to Files (two taps); <b>Restore</b> on a new phone brings it all back.</li></ul></footer>`;
+  <h2>Your data</h2><ul><li>${SYNC_URL&&p.sync!==false?'Each logged workout is saved on this phone and synced to your coach\'s private server a few seconds later.':'Everything is saved on this phone only.'} About every two weeks the done card offers a <b>Quick backup</b> to Files (two taps); <b>Restore</b> on a new phone brings it all back.</li></ul></footer>`;
 }
 /* ---- setup screens ---- */
 function vWelcome(){
@@ -918,6 +942,25 @@ function startTimer(s){if(!s)return;audio();clearInterval(T.tick);clearInterval(
   $('#timerbar').hidden=false;ctl();T.tick=setInterval(loop,200)}
 function closeTimer(){clearInterval(T.tick);clearInterval(T.ring);T.tick=T.ring=null;T.state='off';$('#timerbar').hidden=true}
 
+/* ================= restore from the cloud ================= */
+function adoptCloud(data,key){
+  const ex=Object.values(S.profiles).find(x=>x.syncKey===key);
+  const p={...data,id:ex?ex.id:uid(),syncKey:key,sync:true,active:{},actDraft:{},justDone:null};delete p._names;delete p._app;
+  S.profiles[p.id]=p;S.active=p.id;curWeek=null;view='plan';saveLocal();return p;
+}
+async function setupFrom(o){
+  $('#main').innerHTML='<p class="logempty">Loading…</p>';
+  const cloud=o.k?await fetchCloud(o.k):null;
+  if(cloud&&(cloud.log||[]).length)adoptCloud(cloud,o.k);else makeProfile(o);
+  render();scrollTo(0,0);
+}
+let pendingRestore=null;
+async function restoreFromLink(key){
+  $('#main').innerHTML='<p class="logempty">Getting your workouts…</p>';
+  const cloud=await fetchCloud(key);
+  if(!cloud){$('#main').innerHTML=`<div class="day"><div class="dh"><span class="d-type">Couldn't restore</span></div><div class="db"><p>That restore link didn't find anything. Check the internet connection and open the link again.</p><button class="btn big" type="button" data-a="restoreRetry">Try again</button></div></div>`;pendingRestore=key;return}
+  adoptCloud(cloud,key);history.replaceState(null,'',location.pathname);render();scrollTo(0,0);
+}
 /* ================= backup ================= */
 function doneStamp(){const p=P(),l=(p.log||[])[p.log.length-1];if(l&&l.kind!=='rest'){p.justDone=l.ts;save()}curWeek=p.week;render();scrollTo(0,0)}
 async function backupNow(stampTs){
@@ -972,15 +1015,16 @@ const act={
   switch:b=>{S.active=b.dataset.id;curWeek=null;view='plan';save();render()},
   rebuild:()=>{if(armed!=='rebuild'){armed='rebuild';render();return}disarm();const p=P();p.program=buildProgram(p);p.active={};save();view='plan';render()},
   delProfile:()=>{if(armed!=='del'){armed='del';render();return}disarm();delete S.profiles[S.active];S.active=Object.keys(S.profiles)[0]||null;curWeek=null;view='plan';save();render()},
-  share:async()=>{const p=P(),url=linkFor(p);
+  share:async()=>{const p=P(),url=linkFor(p);if(!(p.log||[]).length){p.sync=false;saveLocal();paintSync()}
     if(navigator.share){try{await navigator.share({title:'LiftNote',text:`${p.name}, here's your workout plan. Open it in Safari:`,url});return}catch(e){if(e.name==='AbortError')return}}
     $('#shareMsg').textContent=(await copy(url))?'Link copied — paste it into a text.':url},
-  copyLink:async()=>{const u=linkFor(P());$('#shareMsg').textContent=(await copy(u))?'Link copied — paste it into a text.':u},
+  copyLink:async()=>{const p0=P(),u=linkFor(p0);if(!(p0.log||[]).length){p0.sync=false;saveLocal();paintSync()}$('#shareMsg').textContent=(await copy(u))?'Link copied — paste it into a text.':u},
   copySetup:async()=>{const ok=await copy(codeFor(pendingSetup));if(!ok)$('#setupCode').select();$('#copied').textContent=ok?'Copied':'Select the code below and copy it'},
-  acceptSetup:()=>{makeProfile(pendingSetup);pendingSetup=null;history.replaceState(null,'',location.pathname);render()},
-  importCode:()=>{try{makeProfile(readCode($('#codeIn').value));render()}catch(e){$('#codeErr').textContent="That code didn't work — make sure you pasted all of it."}},
+  acceptSetup:async()=>{const o=pendingSetup;pendingSetup=null;history.replaceState(null,'',location.pathname);await setupFrom(o)},
+  importCode:async()=>{let o;try{o=readCode($('#codeIn').value)}catch(e){$('#codeErr').textContent="That code didn't work — make sure you pasted all of it.";return}await setupFrom(o)},
   stamp:()=>{const p=P(),l=(p.log||[]).find(x=>x.ts===p.justDone);if(l)l.stamped=Date.now();save();render();scrollTo(0,0)},
   quickBackup:async()=>{const ok=await backupNow(null);if(ok){const p=P();p.justDone=null;save();render();scrollTo(0,0)}else{const m=$('#stampMsg');if(m)m.textContent='Not saved — tap Quick backup, then Save to Files.'}},
+  restoreRetry:()=>{if(pendingRestore)restoreFromLink(pendingRestore)},
   closeStamp:()=>{const p=P();p.justDone=null;save();render();const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({block:'start'})},
   backup:async()=>{const ok=await backupNow(null);$('#bkMsg').textContent=ok?'Backup saved — it has everything.':'Not saved.';if(ok){const p=P();$('#sync').innerHTML='<span class="dot"></span>saved on this phone · last backup '+new Date(p.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})}},
   backupOld2:async()=>{const name=`liftnote-backup-${today()}.json`,blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
@@ -1020,9 +1064,11 @@ document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDef
   mode=null;save();render();scrollTo(0,0)});
 
 /* ================= boot ================= */
+for(const p of Object.values(S.profiles))if(!p.syncKey){p.syncKey=newKey();saveLocal()}
+const RESTORE=location.hash.startsWith('#restore=')?location.hash.slice(9).replace(/[^a-z0-9]/g,''):'';
 if(location.hash.startsWith('#setup=')){try{pendingSetup=readCode(location.hash)}catch(e){history.replaceState(null,'',location.pathname)}}
 for(const p of Object.values(S.profiles)){if(p.program&&p.program.days[0]&&!p.program.days[0].kind){p.days=+p.days>=4?4:3;p.acts=p.acts||[];p.program=buildProgram(p,p.program);p.active={}}}
-setTheme();render();
+setTheme();if(RESTORE)restoreFromLink(RESTORE);else render();queueSync();
 const setHdr=()=>document.documentElement.style.setProperty('--hdr',($('.site').offsetHeight+10)+'px');setHdr();new ResizeObserver(setHdr).observe($('.site'));
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

@@ -419,7 +419,7 @@ if(!S||!S.profiles)S={profiles:{},active:null,theme:'auto'};
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{saveLocal();queueSync()};
 /* ---- online sync: set SYNC_URL to the Railway address ---- */
-const SYNC_URL=(()=>{try{return localStorage.getItem('liftnote.syncUrl')}catch(e){}})()||'';
+const SYNC_URL=(()=>{try{return localStorage.getItem('liftnote.syncUrl')}catch(e){}})()||'https://liftnote-production.up.railway.app';
 const newKey=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('')};
 let syncT=null,syncing=false;
 const canSync=p=>!!(SYNC_URL&&p&&p.syncKey&&p.sync!==false&&(p.log||[]).length);

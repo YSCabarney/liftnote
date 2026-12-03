@@ -106,6 +106,15 @@ select{font:500 16px 'Barlow',sans-serif;color:var(--ink);background:var(--surfa
 .note::placeholder{color:var(--faint)}
 .actf{margin:10px 0}.actf .k{display:block;margin-bottom:6px}.fr{display:flex;flex-wrap:wrap;gap:6px}.actf .feel{height:36px;padding:0 13px}
 .actrow{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}.actrow .mi input{width:110px;margin-top:3px}
+.stampcard .db{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center}
+.stampcard .sum{font:500 13px/1.6 'IBM Plex Mono',monospace;color:var(--muted)}
+.stampcard .act{grid-column:1/-1}
+.stamp{width:116px;height:116px;border-radius:50%;border:3px dashed var(--line-strong);color:var(--faint);display:grid;place-items:center;text-align:center;transform:rotate(-12deg);transition:all .25s}
+.stamp b{display:block;font:700 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em}
+.stamp span{display:block;font:500 10.5px/1.3 'IBM Plex Mono',monospace;margin-top:4px}
+.stamp.on{border:4px solid var(--accent-bg);background:var(--accent-bg);color:var(--accent-ink);box-shadow:0 0 0 4px var(--surface),0 0 0 6px var(--accent-bg)}
+@media (prefers-reduced-motion:no-preference){.stamp.on{animation:thunk .35s ease-out}@keyframes thunk{0%{transform:rotate(-12deg) scale(1.5);opacity:.3}100%{transform:rotate(-12deg) scale(1)}}}
+.stag{font:600 9.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.13em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:var(--accent-bg);color:var(--accent-ink)}
 .preview{font-size:13px;color:var(--muted);margin:6px 0 0}
 .preview li{margin:2px 0}
 .logbtn{margin-top:12px}
@@ -637,6 +646,8 @@ function render(){
   if(!app){$('#weektabs').innerHTML='';$('#tag2').textContent='Workouts that read your notes';
     m.innerHTML=pendingSetup?vLanding():(!p&&!mode)?vWelcome():vForm();if(mode)syncUnits();return}
   const g=GOALS.find(x=>x[0]===p.goal);
+  const lb=p.lastBackup?new Date(p.lastBackup):null;
+  $('#sync').innerHTML='<span class="dot"></span>saved on this phone · '+(lb?'last backup '+lb.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'no backup yet');
   $('#tag2').textContent=`${p.name} · ${g?g[1]:''} · ${p.days} on / 1 off · cycle ${p.week}`;
   if(curWeek==null||curWeek>p.week)curWeek=p.week;
   renderTabs(p);
@@ -664,6 +675,7 @@ function vIntro(p){
 function vWeek(p,w){
   const cur=w===p.week,logs=weekLogs(p,w).sort((a,b)=>a.ts-b.ts);
   let cards=[],nArch=0;
+  const sc=cur&&p.justDone?stampCard(p,(p.log||[]).find(l=>l.ts===p.justDone)):'';
   if(cur){
     const isDone=di=>logs.some(l=>l.di===di&&!l.extra);
     const nextDi=p.program.days.findIndex((_,di)=>!isDone(di));
@@ -674,7 +686,19 @@ function vWeek(p,w){
   }else logs.forEach(l=>cards.push(cardLogged(p,l,false)));
   if(!cards.length)cards.push('<p class="logempty">Nothing logged this cycle.</p>');
   const ab=nArch&&cur?`<button class="btn dayarch" type="button" data-a="dayarch">Earlier this cycle (${nArch}) ▾</button>`:'';
-  return `<section class="week">${ab}${cards.join('')}</section>`;
+  return `<section class="week">${sc}${ab}${cards.join('')}</section>`;
+}
+function stampCard(p,l){
+  if(!l)return '';
+  const du=p.units==='kg'?'km':'mi',on=!!l.stamped;
+  const sum=l.kind==='act'?[l.name,l.min?l.min+' min':'',l.dist?l.dist+' '+du:'',l.effort].filter(Boolean).join(' · ')
+    :`${l.ex.reduce((a,x)=>a+x.chk.filter(Boolean).length,0)} of ${l.ex.reduce((a,x)=>a+x.sets,0)} sets · ${l.ex.filter(x=>x.chk.some(Boolean)).length} exercises`;
+  const t=on?new Date(l.stamped).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
+  return `<article class="day today stampcard">${head(l.extra?'Extra':'Day '+(l.di+1),'done',l.name,'Cycle '+l.wk,fmtD(l.date,true))}
+  <div class="db"><div><p style="margin:0 0 4px;font-weight:600">${on?'Stamped and backed up.':'Nice work. Stamp it?'}</p>
+  <p class="sum">${esc(sum)}</p><p class="legend" style="margin:6px 0 0">${on?`Saved at ${esc(t)}. The backup holds every workout so far — keep the newest one in Files.`:'Stamping saves a backup of everything — every workout, note and weight — to your Files app, so nothing can get lost.'}</p></div>
+  <div class="stamp${on?' on':''}" aria-hidden="true"><div><b>DONE</b><span>${esc(fmtD(l.date))}</span></div></div>
+  <div class="act">${on?'<button class="btn big" type="button" data-a="closeStamp">Close</button>':`<button class="btn go big" type="button" data-a="stamp">Stamp it — save backup</button><button class="btn dayarch" type="button" data-a="closeStamp">Not now</button>`}<p class="msg" id="stampMsg"></p></div></div></article>`;
 }
 function pendBox(p,on){return on&&(p.pending||[]).length?`<div class="ss"><span class="sslab">Changed from your last session</span>${p.pending.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}
 function cardAct(p,k,di,isNext){
@@ -729,10 +753,10 @@ function exRow(p,d,di,x,ei,ro){
 function cardLogged(p,l,arch){
   if(l.kind==='rest')return `<article class="day ro${arch?' arch':''}">${head('Day '+(l.di+1),'done '+fmtD(l.date,true),'Day off','Recover','—')}</article>`;
   if(l.kind==='act'){const du=p.units==='kg'?'km':'mi';
-    return `<article class="day ro${arch?' arch':''}">${head(l.extra?'Extra':'Day '+(l.di+1),'done '+fmtD(l.date,true),l.name,l.effort||'',[l.min?l.min+' min':'',l.dist?l.dist+' '+du:''].filter(Boolean).join(' · ')||'—')}
+    return `<article class="day ro${arch?' arch':''}">${head(l.extra?'Extra':'Day '+(l.di+1),'done '+fmtD(l.date,true)+(l.stamped?' · stamped':''),l.name,l.effort||'',[l.min?l.min+' min':'',l.dist?l.dist+' '+du:''].filter(Boolean).join(' · ')||'—')}
     ${l.note||(l.changes||[]).length>1?`<div class="db">${l.note?`<p class="noteview" style="margin-top:0">${esc(l.note)}</p>`:''}${(l.changes||[]).length>1?`<div class="ss" style="margin-top:12px"><span class="sslab">What this changed</span>${l.changes.slice(1).map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}</div>`:''}</article>`}
   const rows=l.ex.map((x,ei)=>exRow(p,l,'L',x,ei,true)).join('');
-  return `<article class="day ro${arch?' arch':''}">${head('Day '+(l.di+1),'done '+fmtD(l.date,true),l.name,dayTag(l),l.ex.reduce((a,x)=>a+x.chk.filter(Boolean).length,0)+'/'+l.ex.reduce((a,x)=>a+x.sets,0)+' sets')}
+  return `<article class="day ro${arch?' arch':''}">${head('Day '+(l.di+1),'done '+fmtD(l.date,true)+(l.stamped?' · stamped':''),l.name,dayTag(l),l.ex.reduce((a,x)=>a+x.chk.filter(Boolean).length,0)+'/'+l.ex.reduce((a,x)=>a+x.sets,0)+' sets')}
   <div class="db">${rows}${l.note?`<p class="noteview">${esc(l.note)}</p>`:''}
   ${l.changes&&l.changes.length?`<div class="ss" style="margin-top:12px"><span class="sslab">What this changed</span>${l.changes.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}</div></article>`;
 }
@@ -769,7 +793,7 @@ function vProfile(p){
   <div class="logcard"><h3>Profiles on this phone</h3>
    ${others.map(o=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(o.name)}${o.id===S.active?' <span class="tag">active</span>':''}</span>${o.id!==S.active?`<button class="btn" style="flex:none" type="button" data-a="switch" data-id="${o.id}">Switch</button>`:''}</div>`).join('')}
    <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-a="new">Add a profile</button></div></div>
-  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">Everything lives on this phone only. Save a backup to Files now and then.</p>
+  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">Everything lives on this phone only. Each backup is a complete copy — every profile, workout, note and weight. Stamping a workout saves one too. To bring it all back on a new phone: <b>Restore</b> and pick the newest file.</p>
    <div class="row"><button class="btn" type="button" data-a="backup">Save backup</button><label class="btn" style="display:grid;place-items:center">Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div><p class="msg" id="bkMsg"></p></div>
   <div class="row" style="margin-top:14px"><button class="btn${armed==='rebuild'?' danger':''}" type="button" data-a="rebuild">${armed==='rebuild'?'Rebuild — sure?':'Pick fresh exercises'}</button>
    <button class="btn${armed==='del'?' danger':''}" type="button" data-a="delProfile">${armed==='del'?'Delete — sure?':'Delete profile'}</button></div>`;
@@ -794,7 +818,7 @@ function vFoot(p){
   <li>Take the day off. It's when the training actually turns into strength.</li>
   <li>Sore muscles the next day are normal. A sharp pain or a joint that hurts is not: stop that exercise, tap <b>Hurt</b>, and tell ${teen?'a parent or coach':'someone who can take a look'}.</li>
   <li>${teen?'Sleep (8–10 hours at your age) and regular meals are where the strength actually gets built.':'Sleep and regular meals are where the strength actually gets built.'}</li></ul>
-  <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. Profile → <b>Save backup</b> puts a copy in Files.</li></ul></footer>`;
+  <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. Tap <b>Stamp it</b> after each workout and a full backup goes to Files; <b>Profile → Restore</b> brings it all back.</li></ul></footer>`;
 }
 /* ---- setup screens ---- */
 function vWelcome(){
@@ -805,6 +829,9 @@ function vWelcome(){
   <p class="legend" style="margin-top:0">If someone set up a profile for you, paste the code (or the whole link) here.</p>
   <textarea id="codeIn" class="in code" placeholder="Paste setup code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <p class="msg" id="codeErr"></p><button class="btn big" type="button" data-a="importCode">Load profile</button></div></div>
+  <div class="day"><div class="dh"><span class="d-type">New phone?</span></div><div class="db">
+  <p class="legend" style="margin-top:0">Pick your newest LiftNote backup from Files and everything comes back — every workout, note and weight.</p>
+  <label class="btn big" style="display:grid;place-items:center">Restore from backup<input type="file" id="restore" accept=".json,application/json" hidden></label><p class="msg" id="bkMsg"></p></div></div>
   ${standalone()?'':installCard()}`;
 }
 function installCard(){return `<div class="day"><div class="dh"><span class="d-type">Put it on your Home Screen</span></div><div class="db"><ol class="steps">
@@ -877,6 +904,18 @@ function startTimer(s){if(!s)return;audio();clearInterval(T.tick);clearInterval(
   $('#timerbar').hidden=false;ctl();T.tick=setInterval(loop,200)}
 function closeTimer(){clearInterval(T.tick);clearInterval(T.ring);T.tick=T.ring=null;T.state='off';$('#timerbar').hidden=true}
 
+/* ================= backup ================= */
+function doneStamp(){const p=P(),l=(p.log||[])[p.log.length-1];if(l&&l.kind!=='rest'){p.justDone=l.ts;save()}curWeek=p.week;render();scrollTo(0,0)}
+async function backupNow(stampTs){
+  const p=P(),now=Date.now(),l=stampTs&&(p.log||[]).find(x=>x.ts===stampTs),prevB=p.lastBackup;
+  p.lastBackup=now;if(l)l.stamped=now;
+  const nm=String(p.name||'liftnote').toLowerCase().replace(/[^a-z0-9]+/g,'-'),name=`liftnote-${nm}-${today()}.json`;
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+  const undo=()=>{p.lastBackup=prevB;if(l)delete l.stamped};
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});save();return true}catch(e){undo();return false}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();save();return true}catch(e){undo();return false}
+}
 /* ================= actions ================= */
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 function disarm(){armed=null}
@@ -897,14 +936,12 @@ const act={
   actPick:b=>{const d=draft(P(),b.dataset.k),f=b.dataset.f,v=b.dataset.v;d[f]=(f==='effort'&&d[f]===v)?'':v;save();render()},
   logAct:b=>{const k=b.dataset.k,d=draft(P(),k);
     if(!d.min&&!d.note.trim()&&armed!=='act'+k){armed='act'+k;b.textContent=k==='x'?'Nothing filled in — log anyway?':'Nothing filled in — log as skipped?';b.classList.add('danger');return}
-    disarm();logAct(k,b.dataset.di===''?null:+b.dataset.di);if(k==='x')xOpen=false;curWeek=P().week;render();
-    const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({behavior:'smooth',block:'start'})},
+    disarm();logAct(k,b.dataset.di===''?null:+b.dataset.di);if(k==='x')xOpen=false;doneStamp()},
   logRest:b=>{logRest(+b.dataset.di);curWeek=P().week;render();scrollTo(0,0)},
   swap:b=>{swapKey=swapKey===b.dataset.k?null:b.dataset.k;render()},
   log:b=>{const di=+b.dataset.di,d=dayInst(P(),di);
     if(!d.ex.some(x=>x.chk.some(Boolean))&&!d.note.trim()&&armed!=='log'+di){armed='log'+di;b.textContent='No sets ticked — log anyway?';b.classList.add('danger');return}
-    disarm();closeTimer();logDay(di);curWeek=P().week;render();
-    const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({behavior:'smooth',block:'start'})},
+    disarm();closeTimer();logDay(di);doneStamp()},
   tMinus:()=>{if(T.state==='paused')T.rem=Math.max(0,T.rem-15);else T.end-=15000;paint()},
   tPlus:()=>{if(T.state==='paused')T.rem+=15;else T.end+=15000;paint()},
   tPause:()=>{if(T.state==='paused'){T.end=Date.now()+T.rem*1000;T.state='running';T.tick=setInterval(loop,200)}else{T.rem=(T.end-Date.now())/1000;T.state='paused';clearInterval(T.tick);T.tick=null}ctl()},
@@ -928,7 +965,11 @@ const act={
   copySetup:async()=>{const ok=await copy(codeFor(pendingSetup));if(!ok)$('#setupCode').select();$('#copied').textContent=ok?'Copied':'Select the code below and copy it'},
   acceptSetup:()=>{makeProfile(pendingSetup);pendingSetup=null;history.replaceState(null,'',location.pathname);render()},
   importCode:()=>{try{makeProfile(readCode($('#codeIn').value));render()}catch(e){$('#codeErr').textContent="That code didn't work — make sure you pasted all of it."}},
-  backup:async()=>{const name=`liftnote-backup-${today()}.json`,blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+  stamp:async()=>{const ok=await backupNow(P().justDone);
+    if(ok){render();scrollTo(0,0)}else{const m=$('#stampMsg');if(m)m.textContent='Not saved yet — tap again and choose Save to Files.'}},
+  closeStamp:()=>{const p=P();p.justDone=null;save();render();const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({block:'start'})},
+  backup:async()=>{const ok=await backupNow(null);$('#bkMsg').textContent=ok?'Backup saved — it has everything.':'Not saved.';if(ok){const p=P();$('#sync').innerHTML='<span class="dot"></span>saved on this phone · last backup '+new Date(p.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})}},
+  backupOld2:async()=>{const name=`liftnote-backup-${today()}.json`,blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});$('#bkMsg').textContent='Backup saved.';return}catch(e){if(e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();$('#bkMsg').textContent='Backup downloaded.'},
 };
@@ -953,7 +994,7 @@ document.addEventListener('change',e=>{const t=e.target;
     const xr=EXM[x.id].root||x.id,sl=p.program.days[di].slots.find(s=>s.ex===xr);if(sl)sl.ex=EXM[nid].root||nid;
     const rx=rxFor(p,{pat:x.pat,ex:nid});Object.assign(x,{id:nid,target:rx.reps,reps:rx.reps,load:rx.load,rest:rx.rest,chk:Array(x.sets).fill(false),fb:null});
     swapKey=null;save();render()}
-  if(t.id==='restore'&&t.files[0])t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o.profiles)throw 0;Object.assign(S.profiles,o.profiles);if(!S.active)S.active=o.active;save();render()})
+  if(t.id==='restore'&&t.files[0])t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o.profiles)throw 0;Object.assign(S.profiles,o.profiles);const c=P();if(!c||!(c.log||[]).length)S.active=o.active;curWeek=null;view='plan';save();render();scrollTo(0,0)})
     .catch(()=>{$('#bkMsg').textContent="That file isn't a LiftNote backup."})});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();

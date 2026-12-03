@@ -267,6 +267,119 @@ E('burpee','Burpees','cond',[],['knee','wrist'],'t',['burpee'],'step back instea
 E('squat_jump','Squat jump','power',[],['knee'],'bw',['squat jump','jump squat'],'quarter squat, jump, land soft and quiet',{base:5});
 E('broad_jump','Broad jump','power',[],['knee'],'bw',['broad jump'],'swing the arms, jump forward, stick the landing',{base:5});
 E('skater','Skater hops (each side)','power',[],['knee','hip'],'bw',['skater'],'side to side, hold each landing a beat',{base:6});
+/* ---- versions of the big lifts: rotate one per cycle; f = starting weight vs the main lift ---- */
+const V=(id,name,root,f,cue,keys,o={})=>{const r=EX.find(e=>e.id===root);EX.push({id,name,pat:r.pat,eq:[...r.eq,...(o.eq||[])],jt:[...new Set([...r.jt,...(o.jt||[])])],
+  kind:o.kind||r.kind,keys:[...keys,...r.keys],cue,root,f,hard:o.hard,base:o.base??r.base})};
+// bench / horizontal push
+V('db_bench_pause','Paused dumbbell bench press','db_bench',.9,'1 s pause with the bells at the chest, then press',['pause','paused']);
+V('db_bench_tempo','Tempo dumbbell bench (3 s down)','db_bench',.85,'three-count lower, press up fast',['tempo']);
+V('db_incline','Incline dumbbell press','db_bench',.85,'bench at a low incline (~30°), press over the upper chest',['incline']);
+V('db_bench_neutral','Neutral-grip dumbbell press','db_bench',.95,'palms face each other — easier on the shoulders',['neutral']);
+V('db_bench_1arm','Single-arm dumbbell bench (each side)','db_bench',.9,'one bell, brace so the body doesn\'t twist',['single-arm','one arm']);
+V('db_bench_bounce','Double-bounce dumbbell bench','db_bench',.9,'two small rebounds near the chest, then press — controlled, not a crash',['bounce'],{hard:1});
+V('bb_bench_pause','Paused bench press','bb_bench',.9,'1 s pause on the chest every rep',['pause','paused']);
+V('spoto','Spoto press','bb_bench',.85,'stop 1–2 in. above the chest, no touch, then press',['spoto'],{hard:1});
+V('cg_bench','Close-grip bench press','bb_bench',.88,'hands shoulder-width, elbows tucked',['close-grip bench','close grip bench'],{jt:['elbow']});
+V('tng_bench','Touch-and-go bench press','bb_bench',1,'quick touch, explode off the chest',['touch-and-go','touch and go']);
+V('bounce_bench','Double-bounce bench press','bb_bench',.9,'two small rebounds off the chest, then drive — light, not a crash',['bounce'],{hard:1});
+V('bb_tempo_bench','Tempo bench press (3 s down)','bb_bench',.85,'three-count lower, press up fast',['tempo']);
+V('bb_floor','Barbell floor press','bb_bench',.9,'lie under the bar, dead stop when the elbows touch',['floor press']);
+V('db_floor_pause','Paused dumbbell floor press','db_floor',.95,'2 s with the elbows resting on the floor',['pause','paused']);
+V('pushup_pause','Paused push-up','pushup',1,'hold 1 s an inch off the floor',['pause','paused']);
+V('pushup_tempo','Tempo push-up (3 s down)','pushup',1,'three-count lower, push up fast',['tempo']);
+V('pushup_decline','Feet-elevated push-up','pushup',1,'feet on a step or couch, body in one line',['feet-elevated','decline'],{hard:1});
+V('pushup_wide','Wide push-up','pushup',1,'hands a bit wider than the shoulders',['wide']);
+// squat
+V('goblet_pause','Pause goblet squat','db_goblet',.9,'2 s pause in the bottom, stay tall',['pause','paused']);
+V('goblet_tempo','Tempo goblet squat (3 s down)','db_goblet',.85,'three-count lower, stand up fast',['tempo']);
+V('goblet_heels','Heels-elevated goblet squat','db_goblet',.9,'heels on a small plate or wedge, stay upright',['heels']);
+V('goblet_bounce','Double-bounce goblet squat','db_goblet',.95,'two small bounces in the bottom, then drive up',['bounce'],{hard:1});
+V('db_front_squat','Dumbbell front squat','db_goblet',.6,'two bells on the shoulders — weight is per dumbbell',['front squat']);
+V('goblet_box','Goblet box squat','db_goblet',1,'sit back to a light touch on the bench, stand tall',['box squat'],{eq:['bench']});
+V('kb_goblet_pause','Pause kettlebell goblet squat','kb_goblet',.9,'2 s pause in the bottom',['pause','paused']);
+V('kb_goblet_tempo','Tempo kettlebell goblet squat','kb_goblet',.85,'three-count lower',['tempo']);
+V('bb_squat_pause','Pause back squat','bb_squat',.85,'2 s pause in the bottom, stay tight',['pause','paused']);
+V('bb_squat_tempo','Tempo back squat (3 s down)','bb_squat',.8,'three-count lower, drive up',['tempo']);
+V('bb_box_squat','Barbell box squat','bb_squat',.9,'sit back to the box, pause, drive up',['box squat'],{eq:['bench']});
+V('front_squat','Front squat','bb_squat',.8,'bar on the front of the shoulders, elbows high',['front squat']);
+V('zercher','Zercher squat','bb_squat',.75,'bar in the crook of the elbows (pad it), safeties on',['zercher'],{hard:1});
+V('bb_squat_bounce','Double-bounce back squat','bb_squat',.9,'two controlled rebounds in the bottom, then drive',['bounce'],{hard:1});
+V('pin_squat','Pin squat','bb_squat',.8,'squat to the safeties, dead stop, stand',['pin'],{hard:1});
+V('bw_squat_pause','Pause squat','bw_squat',1,'3 s pause in the bottom',['pause','paused']);
+V('bw_squat_tempo','Tempo squat (4 s down)','bw_squat',1,'slow four-count lower',['tempo']);
+V('leg_press_pause','Paused leg press','leg_press',.9,'1 s pause at the bottom',['pause','paused']);
+V('leg_press_1leg','Single-leg leg press (each side)','leg_press',.45,'one foot in the middle of the plate',['single-leg']);
+// hinge
+V('db_rdl_pause','Paused dumbbell RDL','db_rdl',.9,'1 s pause just below the knees',['pause','paused']);
+V('db_rdl_tempo','Tempo dumbbell RDL (3 s down)','db_rdl',.85,'slow lower, snap the hips up',['tempo']);
+V('db_sl_rdl','Single-leg dumbbell RDL (each side)','db_rdl',.5,'one bell, opposite hand, hips square',['single-leg','single leg']);
+V('db_bstance_rdl','B-stance dumbbell RDL (each side)','db_rdl',.7,'back toe on the floor for balance, most weight on the front leg',['b-stance']);
+V('db_deficit_rdl','Deficit dumbbell RDL','db_rdl',.85,'stand on a plate or step for extra range',['deficit'],{hard:1});
+V('bb_rdl_pause','Paused Romanian deadlift','bb_rdl',.9,'1 s pause just below the knees',['pause','paused']);
+V('bb_rdl_tempo','Tempo Romanian deadlift','bb_rdl',.85,'three-count lower',['tempo']);
+V('bb_deficit_rdl','Deficit Romanian deadlift','bb_rdl',.85,'stand on a plate for extra range',['deficit'],{hard:1});
+V('bb_gm','Barbell good morning','bb_rdl',.55,'bar on the upper back, soft knees, hinge at the hips',['good morning']);
+V('deadlift','Deadlift','bb_rdl',1.15,'bar over mid-foot, flat back, reset every rep',['deadlift'],{hard:1});
+V('kb_swing_1arm','Single-arm kettlebell swing','kb_swing',1,'one hand, don\'t let it twist you',['single-arm','one arm']);
+V('kb_deadlift','Kettlebell deadlift','kb_swing',1,'bell between the feet, flat back, stand tall',['deadlift']);
+V('hip_thrust_pause','Paused hip thrust','hip_thrust',.9,'2 s squeeze at the top',['pause','paused']);
+V('hip_thrust_1leg','Single-leg hip thrust (each side)','hip_thrust',.4,'one foot down, hips level',['single-leg']);
+V('bridge_pause','Paused glute bridge','glute_bridge',1,'3 s squeeze at the top',['pause','paused']);
+V('bridge_march','Marching glute bridge','glute_bridge',1,'hold the bridge, march one knee up at a time',['march']);
+V('bridge_band','Banded glute bridge','glute_bridge',1,'band just above the knees, push them out',['banded'],{eq:['band']});
+// lunge
+V('db_walk_lunge','Dumbbell walking lunge','db_rev_lunge',1,'long steps, back knee kisses the floor',['walking']);
+V('db_bulgarian','Bulgarian split squat','db_rev_lunge',.8,'back foot on the bench, straight down and up',['bulgarian','split squat'],{eq:['bench']});
+V('db_deficit_lunge','Deficit reverse lunge','db_rev_lunge',.9,'stand on a plate, step back to the floor',['deficit'],{hard:1});
+V('db_lat_lunge','Dumbbell lateral lunge','db_rev_lunge',.8,'big step to the side, sit into that hip',['lateral','side lunge']);
+V('db_split_pause','Paused split squat (dumbbells)','db_rev_lunge',.9,'2 s pause at the bottom',['pause','paused']);
+V('db_ffe_split','Front-foot-elevated split squat','db_rev_lunge',.85,'front foot on a small plate, deeper range',['front-foot','elevated']);
+V('db_stepup_lat','Lateral step-up','db_stepup',.9,'step up from the side, control the way down',['lateral']);
+V('db_stepup_tempo','Tempo step-up (3 s down)','db_stepup',.85,'slow lower on every rep',['tempo']);
+V('walk_lunge','Walking lunge','rev_lunge',1,'long steps, tall chest',['walking']);
+V('bw_bulgarian','Bodyweight Bulgarian split squat','rev_lunge',1,'back foot on the bench',['bulgarian'],{eq:['bench']});
+V('curtsy','Curtsy lunge','rev_lunge',1,'step back and across, hips square',['curtsy']);
+V('split_pause','Paused split squat','split_squat',1,'3 s pause at the bottom',['pause','paused']);
+// vertical push
+V('db_ohp_seated','Seated dumbbell press','db_ohp',1,'back against the bench, ribs down',['seated'],{eq:['bench']});
+V('db_ohp_1arm','Half-kneeling one-arm press (each side)','db_ohp',.9,'one knee down, squeeze that glute, press',['half-kneeling','one-arm']);
+V('arnold','Arnold press','db_ohp',.85,'start palms in, rotate out as you press',['arnold']);
+V('db_push_press','Dumbbell push press','db_ohp',1.15,'small dip, drive with the legs, press, lower slowly',['push press'],{hard:1});
+V('db_ohp_tempo','Tempo dumbbell press (3 s down)','db_ohp',.85,'slow lower to the shoulders',['tempo']);
+V('z_press','Z press (seated on the floor)','db_ohp',.8,'legs straight out, no lean back',['z press'],{hard:1});
+V('push_press','Push press','bb_ohp',1.15,'dip and drive, finish with the arms',['push press'],{hard:1});
+V('bb_ohp_pause','Paused overhead press','bb_ohp',.9,'1 s pause at forehead height',['pause','paused']);
+V('kneel_ohp','Kneeling overhead press','bb_ohp',.9,'tall kneeling, glutes tight',['kneeling']);
+V('pa_press','PA press (kneeling push press)','bb_ohp',1,'tall kneeling, hip drive, press fast — Garage Strength style',['pa press'],{hard:1});
+V('landmine','Landmine press (each side)','bb_ohp',.5,'one end of the bar in a corner, press up and forward',['landmine']);
+V('kb_press_hk','Half-kneeling kettlebell press','kb_press',.95,'one knee down, press',['half-kneeling']);
+V('kb_bottoms_up','Bottoms-up kettlebell press','kb_press',.6,'bell upside down, squeeze the handle hard',['bottoms-up'],{hard:1});
+// horizontal pull
+V('db_row_cs','Chest-supported dumbbell row','db_row',.9,'chest on an incline bench, pull both bells',['chest-supported'],{eq:['bench']});
+V('db_row_pause','Paused dumbbell row','db_row',.9,'1 s squeeze at the top',['pause','paused']);
+V('db_row_tempo','Tempo dumbbell row (3 s down)','db_row',.85,'slow lower every rep',['tempo']);
+V('db_row_2','Two-dumbbell bent-over row','db_row',.8,'both bells, torso ~45°, flat back',['bent-over'],{jt:['back']});
+V('db_seal_row','Dumbbell seal row','db_row',.85,'lie face down on the bench, row both bells',['seal'],{eq:['bench']});
+V('pendlay','Pendlay row','bb_row',.95,'dead stop on the floor each rep',['pendlay']);
+V('bb_row_under','Underhand barbell row','bb_row',1,'palms up, pull to the belly button',['underhand']);
+V('bb_row_pause','Paused barbell row','bb_row',.9,'1 s squeeze at the top',['pause','paused']);
+V('cable_row_1arm','Single-arm cable row (each side)','cable_row',.5,'reach long, pull to the hip',['single-arm']);
+V('cable_row_wide','Wide-grip cable row','cable_row',.9,'elbows out, squeeze the upper back',['wide']);
+V('band_row_pause','Paused band row','band_row',1,'2 s squeeze every rep',['pause','paused']);
+V('band_row_1arm','Single-arm band row (each side)','band_row',1,'brace, pull to the hip',['single-arm']);
+V('face_pull','Band face pull','band_row',1,'pull to the eyes, thumbs back',['face pull']);
+// vertical pull
+V('band_chinup','Band-assisted chin-up','band_pullup',1,'palms facing you, chest to the bar',['chin']);
+V('band_pullup_pause','Paused band-assisted pull-up','band_pullup',1,'hold 2 s with the chin over the bar',['pause','paused']);
+V('flexed_hang','Flexed-arm hang','neg_pullup',1,'chin over the bar, hold as long as you can',['hang'],{kind:'t',base:15});
+V('pullup_pause','Paused pull-up','pullup',1,'2 s hold at the top',['pause','paused'],{hard:1});
+V('pullup_neutral','Neutral-grip pull-up','pullup',1,'palms facing each other',['neutral']);
+V('lat_pd_close','Close-grip pulldown','lat_pd',1,'V-handle, pull to the chest',['close-grip']);
+V('lat_pd_wide','Wide-grip pulldown','lat_pd',.95,'hands wide, pull to the collarbone',['wide']);
+V('lat_pd_1arm','Single-arm pulldown (each side)','lat_pd',.5,'one handle, pull the elbow to the hip',['single-arm']);
+V('lat_pd_pause','Paused pulldown','lat_pd',.9,'1 s squeeze at the chest',['pause','paused']);
+V('band_pd_1arm','Single-arm band pulldown (each side)','band_pd',1,'one hand, pull the elbow to the ribs',['single-arm']);
+V('band_straight','Band straight-arm pulldown','band_pd',1,'arms straight, sweep the band to the hips',['straight-arm']);
 const EXM=Object.fromEntries(EX.map(e=>[e.id,e]));
 
 const EQUIP=[['db','Dumbbells'],['bench','Bench'],['bb','Barbell + rack'],['kb','Kettlebell'],['band','Bands'],['pullup','Pull-up bar'],['cable','Gym machines']];
@@ -309,12 +422,15 @@ const $=s=>document.querySelector(s);
 /* ================= plan logic ================= */
 const isTeen=p=>p.age&&+p.age<18;
 const unit=p=>p.units==='kg'?'kg':'lb';
-function cands(p,pat){
-  const has=q=>p.equip.includes(q);
-  let c=EX.filter(e=>e.pat===pat&&e.eq.every(has)&&!(p.avoidEx||[]).includes(e.id)&&!e.jt.some(j=>(p.limits||[]).includes(j)));
+function allowed(p,e){return e.eq.every(q=>p.equip.includes(q))&&!(p.avoidEx||[]).includes(e.id)&&!e.jt.some(j=>(p.limits||[]).includes(j))}
+function cands(p,pat,all){
+  let c=EX.filter(e=>e.pat===pat&&(all||!e.root)&&allowed(p,e));
   if(p.level==='beginner'&&c.some(e=>!e.hard))c=c.filter(e=>!e.hard);
   return c;
 }
+function family(p,root){return [EXM[root],...EX.filter(e=>e.root===root)].filter(e=>allowed(p,e)&&!(p.level==='beginner'&&e.hard&&e.id!==root))}
+function variantFor(p,slot){if(!MAIN.has(slot.pat))return slot.ex;const f=family(p,slot.ex);return f.length?f[(Math.max(1,p.week)-1)%f.length].id:slot.ex}
+const roundLoad=(p,v)=>p.units==='kg'?Math.max(2,Math.round(v/2)*2):Math.max(5,Math.round(v/5)*5);
 const FALL={squat:'hinge',lunge:'hinge',hpush:'hpull',vpush:'hpull',vpull:'hpull',hinge:'core',hpull:'vpull'};
 function pick(p,pat,v,used){
   let c=cands(p,pat).filter(e=>!used.has(e.id));
@@ -352,15 +468,17 @@ function rxFor(p,slot){
   if(p.level==='advanced'&&isM&&!isTeen(p))sets+=1;
   if(isTeen(p)){sets=Math.min(sets,4);reps=Math.max(reps,6)}
   if(e.kind==='t'){reps=e.base||30;rest=Math.min(rest,45)}
-  const st=(p.st||{})[e.id]||{};
-  reps=Math.max(e.kind==='t'?10:3,reps+(st.adj||0));
-  if(st.rest)rest=+st.rest;
-  return {sets,reps,rest,load:st.w??''};
+  const st=(p.st||{})[e.id]||{},rs=e.root?(p.st||{})[e.root]||{}:{};
+  reps=Math.max(e.kind==='t'?10:3,reps+((e.root?rs.adj:st.adj)||0));
+  if(st.rest||rs.rest)rest=+(st.rest||rs.rest);
+  let load=st.w??'';
+  if(load===''&&e.root&&num(rs.w))load=String(roundLoad(p,num(rs.w)*e.f));
+  return {sets,reps,rest,load};
 }
 function incFor(p,e){const kg=p.units==='kg',lo=LOWER.has(e.pat);if(isTeen(p))return kg?(lo?2.5:2):5;return kg?(lo?5:2.5):(lo?10:5)}
 function freshDay(p,di){
   const d=p.program.days[di],mod=p.setsMod||0;
-  return {di,name:d.name,t:d.t,note:'',ex:d.slots.map(s=>{const rx=rxFor(p,s),n=Math.max(2,rx.sets+mod);
+  return {di,name:d.name,t:d.t,note:'',ex:d.slots.map(s0=>{const s={pat:s0.pat,ex:variantFor(p,s0)},rx=rxFor(p,s),n=Math.max(2,rx.sets+mod);
     return {id:s.ex,pat:s.pat,sets:n,target:rx.reps,reps:rx.reps,load:rx.load,rest:rx.rest,chk:Array(n).fill(false),fb:null}})};
 }
 const dayInst=(p,di)=>(p.active||{})[di]||freshDay(p,di);
@@ -456,16 +574,21 @@ function logDay(di){
     if(e.kind==='w'){
       const w=num(x.load);if(!w)continue;
       const inc=incFor(p,e);let nw=w,why='';
+      const dbl=e.eq.includes('db')||e.eq.includes('kb'),ra=e.root?(p.st[e.root]=p.st[e.root]||{}):st;
+      if(dbl&&hit&&f!=='hard'&&f!=='easy'&&(ra.adj||0)<2){ra.adj=(ra.adj||0)+1;msgs.push({ok:true,t:`${e.name}: same ${w} ${unit(p)}, +1 rep · every set done (weight goes up after 2 more reps)`});continue}
+      if(dbl&&(f==='easy'||(hit&&f!=='hard')))ra.adj=0;
       if(f==='easy'){nw=w+(isTeen(p)?inc:inc*2);why='felt easy'}
       else if(hit&&f!=='hard'){nw=w+inc;why='every set done'}
       else if(f==='hard'&&!hit){const r=p.units==='kg'?1:5;nw=Math.max(r,Math.round(w*0.9/r)*r);why='a grind — backing off ~10%'}
       else if(!hit)why='hold until every set is there';
       else why='felt hard — holding';
-      st.w=nw;msgs.push({ok:nw>w,t:`${e.name}: ${w} → ${nw} ${unit(p)} · ${why}`});
+      st.w=nw;
+      if(e.root){const rs=p.st[e.root]=p.st[e.root]||{};if(!num(rs.w))rs.w=roundLoad(p,nw/e.f);else if(nw>w)rs.w=num(rs.w)+(nw-w)}
+      msgs.push({ok:nw>w,t:`${e.name}: ${w} → ${nw} ${unit(p)} · ${why}`});
     }else{
       const step=e.kind==='t'?5:1;let dd=0,why='';
       if(f==='easy'){dd=step*2;why='felt easy'}else if(hit&&f!=='hard'){dd=step;why='all sets done'}else if(f==='hard'&&!hit){dd=-step*2;why='tough day'}
-      if(dd){st.adj=(st.adj||0)+dd;msgs.push({ok:dd>0,t:`${e.name}: ${dd>0?'+':''}${dd}${e.kind==='t'?' s':' reps'} · ${why}`})}
+      if(dd){const sa=e.root?(p.st[e.root]=p.st[e.root]||{}):st;sa.adj=(sa.adj||0)+dd;msgs.push({ok:dd>0,t:`${e.name}: ${dd>0?'+':''}${dd}${e.kind==='t'?' s':' reps'} · ${why}`})}
     }
   }
   const oldProg=JSON.parse(JSON.stringify(p.program));let rebuild=false;
@@ -599,7 +722,7 @@ function exRow(p,d,di,x,ei,ro){
   const boxes=x.chk.map((c,si)=>`<button class="set${c?' done':''}" type="button" ${ro?'disabled':`data-a="chk" data-di="${di}" data-ei="${ei}" data-si="${si}"`} aria-label="Set ${si+1}" aria-pressed="${c}">${si+1}</button>`).join('');
   const feels=ro?(x.fb?`<span class="gap"></span><span class="feel on ${x.fb==='hurt'?'hurt':''}">${x.fb==='right'?'OK':x.fb}</span>`:''):
     `<span class="gap"></span><span class="lab">Felt</span>`+[['easy','Easy'],['right','OK'],['hard','Hard'],['hurt','Hurt']].map(([v,l])=>`<button class="feel${x.fb===v?' on':''} ${v}" type="button" data-a="fb" data-di="${di}" data-ei="${ei}" data-v="${v}">${l}</button>`).join('');
-  const swapper=!ro&&swapKey===k?`<select class="swapsel" data-swap="${k}"><option value="">Swap for…</option>${cands(p,x.pat).filter(c=>!d.ex.some(y=>y.id===c.id)).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`:'';
+  const swapper=!ro&&swapKey===k?`<select class="swapsel" data-swap="${k}"><option value="">Swap for…</option>${cands(p,x.pat,true).filter(c=>!d.ex.some(y=>y.id===c.id)).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`:'';
   return `<div class="ex"><span class="idx">${ei+1}</span><div class="exname"><div><span class="n">${esc(e.name)}</span><span class="s">${esc(e.cue)}</span></div>${ro?'':`<button class="btn swap" type="button" data-a="swap" data-k="${k}">Swap</button>`}</div>
   ${swapper}${meta}<div class="checks"><span class="lab">Sets</span>${boxes}${feels}</div></div>`;
 }
@@ -636,9 +759,9 @@ function vProfile(p){
   ${(p.limits||[]).length||(p.avoidEx||[]).length?`<div class="logcard"><h3>Going easy on</h3>
    ${(p.limits||[]).map(j=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(JOINTS.find(x=>x[0]===j)[1])}${p.limitLog&&p.limitLog[j]?` <span class="u">since ${fmtD(p.limitLog[j])}</span>`:''}</span><button class="btn" style="flex:none" type="button" data-a="unlimit" data-j="${j}">Feels fine now</button></div>`).join('')}
    ${(p.avoidEx||[]).map(id=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(EXM[id].name)} <span class="u">removed</span></span><button class="btn" style="flex:none" type="button" data-a="unavoid" data-id="${id}">Bring back</button></div>`).join('')}</div>`:''}
-  <div class="logcard" id="wcard"><h3>Weights &amp; rest</h3><p class="legend" style="margin:0 0 8px">What ${esc(p.name)} can lift for the listed reps, and how long to rest between sets. Blank weights are fine — fill them in after the first workout. The weights go up on their own as workouts get logged.</p>
+  <div class="logcard" id="wcard"><h3>Weights &amp; rest</h3><p class="legend" style="margin:0 0 8px">What ${esc(p.name)} can lift for the listed reps, and how long to rest between sets. The big lifts switch to a new version each cycle (paused, tempo, incline and so on) — their weights are worked out from the one you enter here. Blank weights are fine — fill them in after the first workout. The weights go up on their own as workouts get logged.</p>
    <div class="wr" style="padding-top:0"><span></span><span class="wh">Weight (${unit(p)})</span><span class="wh">Rest</span></div>
-   ${planEx(p).map(({e,s})=>{const rx=rxFor(p,s);return `<div class="wr"><span class="nm">${esc(e.name)}<small>${esc(rx.sets+' × '+rx.reps+(e.kind==='t'?' sec':''))}</small></span>
+   ${planEx(p).map(({e,s})=>{const rx=rxFor(p,s);return `<div class="wr"><span class="nm">${esc(e.name)}<small>${esc(rx.sets+' × '+rx.reps+(e.kind==='t'?' sec':''))}${MAIN.has(s.pat)&&family(p,e.id).length>1?' · rotates through '+family(p,e.id).length+' versions':''}</small></span>
     ${e.kind==='w'?`<input type="number" inputmode="decimal" data-stw="${e.id}" value="${esc(rx.load)}" placeholder="${unit(p)}" aria-label="${esc(e.name)} weight">`:'<span class="u" style="text-align:center">body</span>'}
     <select data-strest="${e.id}" aria-label="${esc(e.name)} rest">${[30,45,60,75,90,120,150,180,240].map(v=>`<option value="${v}"${v===rx.rest?' selected':''}>${fmtRest(v)}</option>`).join('')}${[30,45,60,75,90,120,150,180,240].includes(rx.rest)?'':`<option value="${rx.rest}" selected>${fmtRest(rx.rest)}</option>`}</select></div>`}).join('')}</div>
   <div class="logcard"><h3>Share setup</h3><p class="legend" style="margin:0 0 10px">Text this to ${esc(p.name)}. It opens in Safari and walks them through adding LiftNote to the Home Screen and loading this profile. Settings only — no history.</p>
@@ -662,6 +785,7 @@ function vFoot(p){
   <li>Finish every set and tap <b>Log workout</b>, and the weight goes up ${inc} next time. Bodyweight moves add a rep, timed holds add 5 s.</li>
   <li><b>Easy</b> bumps it ${teen?'up':'up double'}, <b>Hard</b> with missed reps backs off about 10%, and <b>Hurt</b> swaps the exercise out.</li>
   <li>Notes get read. Write it the way you'd say it: “squats felt easy”, “my knee hurt on lunges”, “ran out of time”, “I hate burpees”, “so tired today”. The card shows what will change before you log.</li>
+  <li>The big lifts change version every cycle — paused, tempo, Spoto, double-bounce, incline, single-leg and more — so the body keeps getting a new challenge. Each version's first weight is worked out from the main lift; after that it tracks its own. ${p.level==='beginner'?'The trickiest versions (Spoto, bounce, push press) unlock once the profile says <i>Some experience</i>.':''}</li>
   <li>Every lift has a <b>Swap</b> button that picks something similar with your gear. Swaps stick.</li>
   <li>When the day off is logged, the next cycle opens and the old one moves to the <b>Archive</b>.</li></ul>
   <h2>${teen?'At '+esc(p.age):'Staying healthy'}</h2><ul>
@@ -826,7 +950,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset&&t.dataset.strest){const p=P(),id=t.dataset.strest,v=+t.value;p.st=p.st||{};(p.st[id]=p.st[id]||{}).rest=v;
     Object.values(p.active||{}).forEach(d=>d.ex.forEach(x=>{if(x.id===id)x.rest=v}));save()}
   if(t.dataset&&t.dataset.swap){if(!t.value)return;const [di,ei]=t.dataset.swap.split('.').map(Number),p=P(),d=ensureActive(di),x=d.ex[ei],nid=t.value;
-    const sl=p.program.days[di].slots.find(s=>s.ex===x.id);if(sl)sl.ex=nid;
+    const xr=EXM[x.id].root||x.id,sl=p.program.days[di].slots.find(s=>s.ex===xr);if(sl)sl.ex=EXM[nid].root||nid;
     const rx=rxFor(p,{pat:x.pat,ex:nid});Object.assign(x,{id:nid,target:rx.reps,reps:rx.reps,load:rx.load,rest:rx.rest,chk:Array(x.sets).fill(false),fb:null});
     swapKey=null;save();render()}
   if(t.id==='restore'&&t.files[0])t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o.profiles)throw 0;Object.assign(S.profiles,o.profiles);if(!S.active)S.active=o.active;save();render()})

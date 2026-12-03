@@ -688,17 +688,18 @@ function vWeek(p,w){
   const ab=nArch&&cur?`<button class="btn dayarch" type="button" data-a="dayarch">Earlier this cycle (${nArch}) ▾</button>`:'';
   return `<section class="week">${sc}${ab}${cards.join('')}</section>`;
 }
+function backupDue(p){const n=(p.log||[]).filter(l=>l.kind!=='rest').length;return p.lastBackup?Date.now()-p.lastBackup>14*864e5:n>=3}
 function stampCard(p,l){
   if(!l)return '';
   const du=p.units==='kg'?'km':'mi',on=!!l.stamped;
   const sum=l.kind==='act'?[l.name,l.min?l.min+' min':'',l.dist?l.dist+' '+du:'',l.effort].filter(Boolean).join(' · ')
     :`${l.ex.reduce((a,x)=>a+x.chk.filter(Boolean).length,0)} of ${l.ex.reduce((a,x)=>a+x.sets,0)} sets · ${l.ex.filter(x=>x.chk.some(Boolean)).length} exercises`;
-  const t=on?new Date(l.stamped).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
+  const due=backupDue(p);
   return `<article class="day today stampcard">${head(l.extra?'Extra':'Day '+(l.di+1),'done',l.name,'Cycle '+l.wk,fmtD(l.date,true))}
-  <div class="db"><div><p style="margin:0 0 4px;font-weight:600">${on?'Stamped and backed up.':'Nice work. Stamp it?'}</p>
-  <p class="sum">${esc(sum)}</p><p class="legend" style="margin:6px 0 0">${on?`Saved at ${esc(t)}. The backup holds every workout so far — keep the newest one in Files.`:'Stamping saves a backup of everything — every workout, note and weight — to your Files app, so nothing can get lost.'}</p></div>
+  <div class="db"><div><p style="margin:0 0 4px;font-weight:600">${on?'Stamped. Nice work.':'Workout done. Stamp it.'}</p>
+  <p class="sum">${esc(sum)}</p>${on&&due?'<p class="legend" style="margin:6px 0 0">It\'s been a while since a backup. Two taps: the button below, then <b>Save to Files</b>.</p>':''}</div>
   <div class="stamp${on?' on':''}" aria-hidden="true"><div><b>DONE</b><span>${esc(fmtD(l.date))}</span></div></div>
-  <div class="act">${on?'<button class="btn big" type="button" data-a="closeStamp">Close</button>':`<button class="btn go big" type="button" data-a="stamp">Stamp it — save backup</button><button class="btn dayarch" type="button" data-a="closeStamp">Not now</button>`}<p class="msg" id="stampMsg"></p></div></div></article>`;
+  <div class="act">${!on?'<button class="btn go big" type="button" data-a="stamp">Stamp it</button>':due?'<button class="btn go big" type="button" data-a="quickBackup">Quick backup</button><button class="btn dayarch" type="button" data-a="closeStamp">Later</button>':'<button class="btn big" type="button" data-a="closeStamp">Close</button>'}<p class="msg" id="stampMsg"></p></div></div></article>`;
 }
 function pendBox(p,on){return on&&(p.pending||[]).length?`<div class="ss"><span class="sslab">Changed from your last session</span>${p.pending.map(c=>`<p>${esc(c.t)}</p>`).join('')}</div>`:''}
 function cardAct(p,k,di,isNext){
@@ -793,7 +794,7 @@ function vProfile(p){
   <div class="logcard"><h3>Profiles on this phone</h3>
    ${others.map(o=>`<div class="row" style="margin:6px 0"><span style="flex:1">${esc(o.name)}${o.id===S.active?' <span class="tag">active</span>':''}</span>${o.id!==S.active?`<button class="btn" style="flex:none" type="button" data-a="switch" data-id="${o.id}">Switch</button>`:''}</div>`).join('')}
    <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-a="new">Add a profile</button></div></div>
-  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">Everything lives on this phone only. Each backup is a complete copy — every profile, workout, note and weight. Stamping a workout saves one too. To bring it all back on a new phone: <b>Restore</b> and pick the newest file.</p>
+  <div class="logcard"><h3>Backup</h3><p class="legend" style="margin:0 0 10px">Everything lives on this phone only. Each backup is a complete copy — every profile, workout, note and weight. The app asks for one about every two weeks. To bring it all back on a new phone: <b>Restore</b> and pick the newest file.</p>
    <div class="row"><button class="btn" type="button" data-a="backup">Save backup</button><label class="btn" style="display:grid;place-items:center">Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div><p class="msg" id="bkMsg"></p></div>
   <div class="row" style="margin-top:14px"><button class="btn${armed==='rebuild'?' danger':''}" type="button" data-a="rebuild">${armed==='rebuild'?'Rebuild — sure?':'Pick fresh exercises'}</button>
    <button class="btn${armed==='del'?' danger':''}" type="button" data-a="delProfile">${armed==='del'?'Delete — sure?':'Delete profile'}</button></div>`;
@@ -818,7 +819,7 @@ function vFoot(p){
   <li>Take the day off. It's when the training actually turns into strength.</li>
   <li>Sore muscles the next day are normal. A sharp pain or a joint that hurts is not: stop that exercise, tap <b>Hurt</b>, and tell ${teen?'a parent or coach':'someone who can take a look'}.</li>
   <li>${teen?'Sleep (8–10 hours at your age) and regular meals are where the strength actually gets built.':'Sleep and regular meals are where the strength actually gets built.'}</li></ul>
-  <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. Tap <b>Stamp it</b> after each workout and a full backup goes to Files; <b>Profile → Restore</b> brings it all back.</li></ul></footer>`;
+  <h2>Your data</h2><ul><li>Everything is saved on this phone only. Nothing gets uploaded. About every two weeks the done card offers a <b>Quick backup</b> to Files (two taps); <b>Restore</b> on a new phone brings it all back.</li></ul></footer>`;
 }
 /* ---- setup screens ---- */
 function vWelcome(){
@@ -965,8 +966,8 @@ const act={
   copySetup:async()=>{const ok=await copy(codeFor(pendingSetup));if(!ok)$('#setupCode').select();$('#copied').textContent=ok?'Copied':'Select the code below and copy it'},
   acceptSetup:()=>{makeProfile(pendingSetup);pendingSetup=null;history.replaceState(null,'',location.pathname);render()},
   importCode:()=>{try{makeProfile(readCode($('#codeIn').value));render()}catch(e){$('#codeErr').textContent="That code didn't work — make sure you pasted all of it."}},
-  stamp:async()=>{const ok=await backupNow(P().justDone);
-    if(ok){render();scrollTo(0,0)}else{const m=$('#stampMsg');if(m)m.textContent='Not saved yet — tap again and choose Save to Files.'}},
+  stamp:()=>{const p=P(),l=(p.log||[]).find(x=>x.ts===p.justDone);if(l)l.stamped=Date.now();save();render();scrollTo(0,0)},
+  quickBackup:async()=>{const ok=await backupNow(null);if(ok){const p=P();p.justDone=null;save();render();scrollTo(0,0)}else{const m=$('#stampMsg');if(m)m.textContent='Not saved — tap Quick backup, then Save to Files.'}},
   closeStamp:()=>{const p=P();p.justDone=null;save();render();const nx=document.querySelector('.day.today');if(nx)nx.scrollIntoView({block:'start'})},
   backup:async()=>{const ok=await backupNow(null);$('#bkMsg').textContent=ok?'Backup saved — it has everything.':'Not saved.';if(ok){const p=P();$('#sync').innerHTML='<span class="dot"></span>saved on this phone · last backup '+new Date(p.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})}},
   backupOld2:async()=>{const name=`liftnote-backup-${today()}.json`,blob=new Blob([JSON.stringify(S)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
